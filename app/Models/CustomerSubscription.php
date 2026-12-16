@@ -71,6 +71,7 @@ class CustomerSubscription extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<SubscriptionPlan, $this> */
     public function plan(): BelongsTo
     {
         return $this->belongsTo(SubscriptionPlan::class, 'plan_id');

@@ -59,7 +59,7 @@ class PaymentGateways
      * Methods to offer at checkout, card gateways first.
      *
      * Paying each period (a renewal, or "members pay each period" in
-     * Billing › Payment methods) leaves out Stripe: its subscriptions always
+     * Administrative › Payments › Payment methods) leaves out Stripe: its subscriptions always
      * keep the card on file. Paystack then takes a one-off payment.
      *
      * @return list<string>
