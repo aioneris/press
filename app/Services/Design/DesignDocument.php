@@ -80,6 +80,8 @@ final class DesignDocument
                 'legal_menu' => null,
                 'show_powered_by' => true,
             ],
+            // The menu shown beside pages that use the Documentation layout.
+            'docs' => ['menu' => null],
             // Extra CSS printed after everything else, so it can override any style.
             'custom_css' => ['website' => null, 'admin' => null],
             'menus' => [
@@ -110,7 +112,7 @@ final class DesignDocument
                 $validator->errors()->add('menus', 'Each menu needs a unique ID.');
             }
 
-            foreach (['header.menu' => $data['header']['menu'], 'footer.legal_menu' => $data['footer']['legal_menu']] as $key => $id) {
+            foreach (['header.menu' => $data['header']['menu'], 'footer.legal_menu' => $data['footer']['legal_menu'], 'docs.menu' => $data['docs']['menu']] as $key => $id) {
                 if ($id !== null && ! in_array($id, $menuIds, true)) {
                     $validator->errors()->add($key, 'Choose one of the menus below.');
                 }
@@ -196,6 +198,7 @@ final class DesignDocument
             ],
             'header' => array_replace($defaults['header'], self::arrayAt($input, 'header')),
             'footer' => array_replace($defaults['footer'], self::arrayAt($input, 'footer')),
+            'docs' => array_replace($defaults['docs'], self::arrayAt($input, 'docs')),
             'menus' => array_key_exists('menus', $input) && is_array($input['menus']) ? array_values($input['menus']) : $defaults['menus'],
             'custom_css' => array_replace($defaults['custom_css'], self::arrayAt($input, 'custom_css')),
         ];
@@ -265,6 +268,7 @@ final class DesignDocument
             'custom_css.admin' => ['nullable', 'string', 'max:'.CustomCss::MAX_LENGTH],
             'header.layout' => ['required', Rule::in(array_keys(self::HEADER_LAYOUTS))],
             'header.menu' => ['nullable', 'string'],
+            'docs.menu' => ['nullable', 'string'],
             'header.sticky' => ['boolean'],
             'header.announcement.enabled' => ['boolean'],
             'header.announcement.text' => ['nullable', 'string', 'max:160'],
@@ -389,6 +393,7 @@ final class DesignDocument
             ],
             'header' => $header,
             'footer' => $footer,
+            'docs' => ['menu' => is_string($data['docs']['menu'] ?? null) ? $data['docs']['menu'] : null],
             'menus' => array_map(fn (array $menu) => [
                 'id' => $menu['id'],
                 'name' => $menu['name'] ?? null,
