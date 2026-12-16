@@ -89,7 +89,7 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make('Website')->icon(Heroicon::OutlinedGlobeAlt),
                 NavigationGroup::make('Components')->icon(Heroicon::OutlinedSquares2x2),
-                NavigationGroup::make('Billing')->icon(Heroicon::OutlinedCreditCard),
+                NavigationGroup::make('Administrative')->icon(Heroicon::OutlinedBriefcase),
                 NavigationGroup::make(__('message.system_group'))->icon(Heroicon::OutlinedCog6Tooth),
             ])
             ->breadcrumbs(false)
@@ -102,6 +102,8 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::PAGE_HEADER_HEADING_BEFORE, fn (array $scopes = []) => view('filament.page-eyebrow', ['scopes' => $scopes]))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
+            // Sections with their own side menu, such as Administrative › Subscriptions.
+            ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->pages([
                 Pages\Dashboard::class,
                 SiteSettings::class,

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Payments;
 use App\Filament\Resources\BillingPaymentResource\Pages;
 use App\Models\BillingPayment;
 use App\Models\User;
@@ -34,14 +35,11 @@ class BillingPaymentResource extends Resource
 
     protected static ?string $modelLabel = 'payment';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $cluster = Payments::class;
 
     protected static ?string $recordTitleAttribute = 'reference';
-
-    public static function getNavigationGroup(): ?string
-    {
-        return 'Billing';
-    }
 
     public static function canAccess(): bool
     {

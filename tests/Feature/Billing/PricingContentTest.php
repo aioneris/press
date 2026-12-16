@@ -1,6 +1,8 @@
 <?php
 
+use App\Filament\Clusters\Subscriptions;
 use App\Filament\Pages\PricingPage;
+use App\Models\User;
 use App\Services\Billing\PricingContent;
 use Filament\Facades\Filament;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -20,7 +22,7 @@ test('the pricing page shows the default questions until they are edited', funct
 test('super admins edit the pricing page heading and questions', function () {
     $this->actingAs(cmsUser('admin'));
 
-    $this->get('/admin/pricing-page')->assertOk()->assertSee('Is there a contract?');
+    $this->get(PricingPage::getUrl(panel: 'admin'))->assertOk()->assertSee('Is there a contract?');
 
     Livewire::test(PricingPage::class)
         ->set('data.heading', 'Plans for every team')
@@ -56,5 +58,18 @@ test('the questions can be hidden', function () {
 });
 
 test('only people who manage plans can edit the pricing page', function (string $role) {
-    $this->actingAs(cmsUser($role))->get('/admin/pricing-page')->assertForbidden();
+    $this->actingAs(cmsUser($role))->get(PricingPage::getUrl(panel: 'admin'))->assertForbidden();
 })->with(['administrator', 'editor']);
+
+test('Administrative › Subscriptions holds plans, the pricing page and customer subscriptions in a side menu', function () {
+    $this->actingAs(cmsUser(User::superAdminRoleName()));
+
+    $this->get(Subscriptions::getUrl(panel: 'admin'))->assertRedirect();
+
+    $this->get(PricingPage::getUrl(panel: 'admin'))
+        ->assertOk()
+        ->assertSee('Plans')
+        ->assertSee('Pricing page')
+        ->assertSee('Customers')
+        ->assertDontSee('Customer Subscriptions');
+});
