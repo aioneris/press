@@ -77,6 +77,8 @@ test('an emailed code signs an existing account in once', function () {
 });
 
 test('the same answer is given whether or not an account exists', function () {
+    authSetting(Features::REGISTRATION, false);
+
     $this->post(route('magic.send'), ['email' => 'nobody@example.com'])
         ->assertRedirect(route('login', ['mode' => 'code']))
         ->assertSessionHas('status');
@@ -149,6 +151,20 @@ test('signing up by email creates a verified account once the code is used', fun
     expect($user->name)->toBe('New Person')
         ->and($user->hasVerifiedEmail())->toBeTrue()
         ->and($user->isWaitlisted())->toBeFalse();
+    $this->assertAuthenticatedAs($user);
+});
+
+test('the sign-in form alone creates an account for a new address', function () {
+    authSetting(Features::REGISTRATION, true);
+
+    $code = emailedCode('fresh.person@example.com');
+    $this->assertDatabaseMissing('users', ['email' => 'fresh.person@example.com']);
+
+    $this->post(route('magic.confirm'), ['email' => 'fresh.person@example.com', 'code' => $code])->assertRedirect(route('dashboard'));
+
+    $user = User::query()->where('email', 'fresh.person@example.com')->firstOrFail();
+    expect($user->name)->toBe('fresh.person')
+        ->and($user->hasVerifiedEmail())->toBeTrue();
     $this->assertAuthenticatedAs($user);
 });
 

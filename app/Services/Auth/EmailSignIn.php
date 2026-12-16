@@ -29,15 +29,16 @@ final class EmailSignIn
     public const MAX_ATTEMPTS = 5;
 
     /**
-     * Email a code to an existing account, or (with a name, while
-     * registration is open) to someone signing up.
+     * Email a code to an existing account, or, while registration is
+     * open, to a new address: the code creates its account. Without a
+     * name, the account is named after the start of the address.
      */
     public function send(string $email, ?string $name = null): void
     {
         $email = Str::lower(trim($email));
         $user = User::query()->where('email', $email)->first();
 
-        if (! $user && (blank($name) || ! Features::enabled(Features::REGISTRATION))) {
+        if (! $user && ! Features::enabled(Features::REGISTRATION)) {
             return;
         }
 
