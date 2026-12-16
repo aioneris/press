@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Support\StarterAccounts;
 use App\Templates\StarterHomepage;
+use App\Templates\TemplateStyling;
 use Illuminate\Database\Seeder;
 
 /**
@@ -72,6 +73,9 @@ class DatabaseSeeder extends Seeder
 
         // A new site starts with a real, editable homepage (Website › Pages › Home).
         app(StarterHomepage::class)->installIfNew($adminUser);
+
+        // The site's styling follows its template's CSS file until someone edits it in Design.
+        app(TemplateStyling::class)->sync($adminUser, app(StarterHomepage::class)->template());
 
         // The error pages (404, 403 ...), with default text to edit.
         ErrorPage::ensureAll();

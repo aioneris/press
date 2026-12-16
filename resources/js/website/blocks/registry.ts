@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import AnnouncementBlock from './announcement';
 import AuthorBlock from './author';
 import CallToActionBlock from './call-to-action';
+import CalloutBlock from './callout';
 import ContactDetailsBlock from './contact-details';
 import FaqBlock from './faq';
 import FeatureGridBlock from './feature-grid';
@@ -38,6 +39,7 @@ import VideoBlock from './video';
 export const blockComponents: { [K in Exclude<BlockType, 'unsupported'>]: ComponentType<BlockProps<K>> } = {
     hero: HeroBlock,
     rich_text: RichTextBlock,
+    callout: CalloutBlock,
     image: ImageBlock,
     section: SectionBlock,
     gallery: GalleryBlock,

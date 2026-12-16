@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Subscriptions;
 use App\Filament\Resources\SubscriptionPlanResource\Pages;
 use App\Models\Page;
 use App\Models\Post;
@@ -35,10 +36,9 @@ class SubscriptionPlanResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
 
-    public static function getNavigationGroup(): ?string
-    {
-        return 'Billing';
-    }
+    protected static ?string $cluster = Subscriptions::class;
+
+    protected static ?string $navigationLabel = 'Plans';
 
     protected static ?int $navigationSort = 1;
 

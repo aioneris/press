@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Clusters\Subscriptions;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Services\Billing\PricingContent;
@@ -31,6 +32,8 @@ class PricingPage extends Page implements HasForms
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-question-mark-circle';
 
+    protected static ?string $cluster = Subscriptions::class;
+
     protected static ?int $navigationSort = 2;
 
     protected static ?string $slug = 'pricing-page';
@@ -41,11 +44,6 @@ class PricingPage extends Page implements HasForms
 
     /** @var array<string, mixed> */
     public array $data = [];
-
-    public static function getNavigationGroup(): ?string
-    {
-        return 'Billing';
-    }
 
     public static function canAccess(): bool
     {

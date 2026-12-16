@@ -92,3 +92,27 @@ test('an opening hours block can be added in the editor with its seven days', fu
         ->and(array_keys($days))->toBe(range(0, 6))
         ->and($days[6])->toMatchArray(['day' => 'sunday', 'closed' => true]);
 });
+
+test('a documentation page with callouts and code survives the page editor', function () {
+    $code = ['type' => 'doc', 'content' => [['type' => 'codeBlock', 'attrs' => ['language' => 'bash'], 'content' => [['type' => 'text', 'text' => 'php artisan migrate']]]]];
+    $page = publishContent(Page::class, pageInput(['title' => 'Installation', 'slug' => 'docs/getting-started/installation', 'template' => 'docs', 'blocks' => [
+        ['type' => 'rich_text', 'data' => ['content' => $code]],
+        ['type' => 'callout', 'data' => ['variant' => 'warning', 'title' => 'Before you start', 'content' => richText('Run the scheduler.')]],
+    ]]), $this->editor);
+
+    Livewire::test(EditPage::class, ['record' => $page->getKey()])
+        ->assertFormSet(['slug' => 'docs/getting-started/installation', 'template' => 'docs'])
+        ->fillForm(['title' => 'Installing Press'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $draft = $page->fresh()->draftVersion;
+    $callout = $draft->get('blocks')[1];
+
+    expect($draft->get('slug'))->toBe('docs/getting-started/installation')
+        ->and($callout['type'])->toBe('callout')
+        ->and($callout['data']['variant'])->toBe('warning')
+        ->and($callout['data']['title'])->toBe('Before you start')
+        ->and($callout['data']['content']['content'][0]['content'][0]['text'])->toBe('Run the scheduler.')
+        ->and($draft->get('blocks')[0]['data']['content']['content'][0]['attrs']['language'])->toBe('bash');
+});

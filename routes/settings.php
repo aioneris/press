@@ -5,7 +5,6 @@ use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\TwoFactorController;
 use App\Http\Middleware\BlockImpersonatedAccess;
 use App\Http\Middleware\EnsureUserIsVerified;
-use App\Http\Middleware\MaintenanceModeEnabled;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -13,7 +12,6 @@ Route::prefix('settings')->name('settings.')->middleware([
     'auth',
     'members',
     EnsureUserIsVerified::class,
-    MaintenanceModeEnabled::class,
     BlockImpersonatedAccess::class,
 ])->group(function () {
     Route::redirect('/', 'settings/profile');

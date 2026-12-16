@@ -280,7 +280,7 @@ final class Features
 
         return filled($message = Setting::getValue(self::MAINTENANCE_MESSAGE))
             ? (string) $message
-            : __('We are doing some maintenance. Signing in and member pages are paused for a short while.');
+            : __('We are doing some maintenance. The site will be back shortly.');
     }
 
     /**

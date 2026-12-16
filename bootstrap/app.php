@@ -5,6 +5,8 @@ use App\Http\Middleware\ApplyDesignPreview;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureMemberArea;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LeaveInertiaForPanels;
+use App\Http\Middleware\MaintenanceModeEnabled;
 use App\Http\Middleware\RedirectMissingPages;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\TrackPageView;
@@ -25,6 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             ApplyDesignPreview::class,
             HandleInertiaRequests::class,
+            LeaveInertiaForPanels::class,
+            // Maintenance mode covers the whole site (see its list of open addresses).
+            MaintenanceModeEnabled::class,
             AddLinkHeadersForPreloadedAssets::class,
             RequirePasswordChange::class,
             TrackPageView::class,

@@ -145,12 +145,6 @@ parameters:
 			path: app/Services/Billing/SubscriptionService.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:prices\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Services/Billing/SubscriptionService.php
-
-		-
 			message: '#^Call to an undefined method Stripe\\Service\\InvoiceService\:\:upcoming\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -176,12 +170,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$user of method App\\Services\\Billing\\SubscriptionService\:\:syncSubscriptionToDB\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/Billing/SubscriptionService.php
-
-		-
-			message: '#^Parameter \#2 \$newPlan of method App\\Services\\Billing\\SubscriptionService\:\:swapPlan\(\) expects App\\Models\\SubscriptionPlan, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Services/Billing/SubscriptionService.php

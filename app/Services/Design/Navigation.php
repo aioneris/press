@@ -81,6 +81,7 @@ class Navigation
                 'legal' => $menu($footer['legal_menu']),
                 'show_powered_by' => $footer['show_powered_by'],
             ],
+            'docs' => ['menu' => $menu($design['docs']['menu'] ?? null)],
         ];
     }
 

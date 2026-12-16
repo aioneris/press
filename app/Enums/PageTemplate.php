@@ -10,6 +10,7 @@ enum PageTemplate: string
     case Narrow = 'narrow';
     case Sidebar = 'sidebar';
     case Blank = 'blank';
+    case Docs = 'docs';
 
     /**
      * @return list<string>

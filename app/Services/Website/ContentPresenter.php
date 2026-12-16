@@ -30,15 +30,22 @@ class ContentPresenter
      */
     public function page(Page $page, ContentVersion $version): array
     {
+        $template = PageTemplate::tryFrom((string) $version->get('template')) ?? PageTemplate::Default;
+        $blocks = $this->blocks->present($version->get('blocks', []), ['page_id' => $page->getKey(), 'version_id' => $version->getKey()]);
+
         return [
             'id' => $page->getKey(),
             'title' => (string) $version->get('title'),
             'url' => $this->pageUrl($page, $version),
-            'template' => (PageTemplate::tryFrom((string) $version->get('template')) ?? PageTemplate::Default)->value,
+            'template' => $template->value,
             'show_header' => (bool) $version->get('show_header', true),
             'show_footer' => (bool) $version->get('show_footer', true),
             'featured_image' => $this->media->image($version->get('featured_image_id')),
-            'blocks' => $this->blocks->present($version->get('blocks', []), ['page_id' => $page->getKey(), 'version_id' => $version->getKey()]),
+            'blocks' => $blocks,
+            // The Documentation layout lists the page's headings beside the text.
+            'toc' => $template === PageTemplate::Docs
+                ? array_values(array_filter($this->blocks->headings(), fn (array $heading) => $heading['level'] <= 3))
+                : [],
             ...$this->cssHooks('page', $page->getKey(), $version),
         ];
     }

@@ -4,7 +4,9 @@ namespace App\Blocks\RichText;
 
 use App\Services\Website\PublicMedia;
 use App\Support\SafeUrl;
+use Highlight\Highlighter;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Turns validated rich text JSON into HTML. Output is built element by
@@ -36,6 +38,16 @@ final class RichTextRenderer
 
     /** @var list<array{id: string, text: string, level: int}> */
     private array $headings = [];
+
+    /** Language names editors use, mapped to the highlighter's own. */
+    private const CODE_LANGUAGES = [
+        'sh' => 'bash', 'shell' => 'bash', 'zsh' => 'bash', 'console' => 'bash',
+        'env' => 'ini', 'dotenv' => 'ini', 'toml' => 'ini',
+        'js' => 'javascript', 'jsx' => 'javascript', 'ts' => 'typescript', 'tsx' => 'typescript',
+        'html' => 'xml', 'blade' => 'xml', 'vue' => 'xml', 'yml' => 'yaml', 'plaintext' => 'text', 'txt' => 'text',
+    ];
+
+    private ?Highlighter $highlighter = null;
 
     public function __construct(private readonly PublicMedia $media) {}
 
@@ -174,15 +186,39 @@ final class RichTextRenderer
     private function codeBlock(array $node, array $attrs): string
     {
         $language = is_string($attrs['language'] ?? null) && preg_match('/^[a-z0-9+#-]{1,30}$/', $attrs['language'])
-            ? ' class="language-'.e($attrs['language']).'"'
-            : '';
+            ? $attrs['language']
+            : null;
 
         $code = '';
         foreach (is_array($node['content'] ?? null) ? $node['content'] : [] as $child) {
-            $code .= is_array($child) && ($child['type'] ?? null) === 'text' ? e((string) ($child['text'] ?? '')) : '';
+            $code .= is_array($child) && ($child['type'] ?? null) === 'text' ? (string) ($child['text'] ?? '') : '';
         }
 
-        return "<pre><code{$language}>{$code}</code></pre>";
+        $highlighted = $this->highlight($code, $language);
+        $class = $language === null ? '' : ' class="'.($highlighted === null ? '' : 'hljs ').'language-'.e($language).'"';
+
+        return "<pre><code{$class}>".($highlighted ?? e($code)).'</code></pre>';
+    }
+
+    /**
+     * Syntax colours for a code block, as <span class="hljs-..."> around
+     * escaped text; null leaves the code plain.
+     */
+    private function highlight(string $code, ?string $language): ?string
+    {
+        $language = self::CODE_LANGUAGES[$language] ?? $language;
+
+        if ($language === null || $language === 'text' || $code === '') {
+            return null;
+        }
+
+        $this->highlighter ??= new Highlighter;
+
+        try {
+            return $this->highlighter->highlight($language, $code)->value;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

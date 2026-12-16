@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Clusters\Payments;
 use App\Models\BillingPayment;
 use App\Models\User;
 use App\Services\Billing\ManualPaymentMethods;
@@ -32,7 +33,9 @@ class PaymentMethods extends Page implements HasForms
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-library';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $cluster = Payments::class;
 
     protected static ?string $slug = 'payment-methods';
 
@@ -42,11 +45,6 @@ class PaymentMethods extends Page implements HasForms
 
     /** @var array<string, mixed> */
     public array $data = [];
-
-    public static function getNavigationGroup(): ?string
-    {
-        return 'Billing';
-    }
 
     public static function canAccess(): bool
     {

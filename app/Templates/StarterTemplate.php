@@ -29,16 +29,28 @@ abstract class StarterTemplate
     abstract public function preset(): string;
 
     /**
+     * Website custom CSS (Design > Custom CSS) that finishes the template's
+     * look. Installed only on a site that has no custom CSS of its own.
+     */
+    public function customCss(): ?string
+    {
+        return null;
+    }
+
+    /**
      * What the template installs. Keys:
      *
-     * - media: key => [file, alt, and either source (a picture under resources/, such
-     *   as demo/portfolio/studio.jpg) or colors (two #hex) and shape to draw one]
+     * - media: key => [file, alt, optional caption, and one of: source (a picture under
+     *   resources/, such as demo/portfolio/studio.jpg), temp_file (a picture fetched into
+     *   the system temporary directory, moved into the library), or colors (two #hex)
+     *   and shape to draw one]
      * - forms: key => [name, kind, success_message]
      * - categories / tags: key => name
      * - pages / posts: key => [title, slug, blocks, ...content fields]
      * - homepage: page key
-     * - features: setting key => true, modules the template needs
-     * - design: header, footer and menus (the theme comes from preset())
+     * - features: setting key => true or false, modules the template needs (or switches off)
+     * - design: header, footer and menus; the theme comes from preset(), and
+     *   design.theme can adjust its settings (such as layout.container)
      *
      * @return array<string, mixed>
      */

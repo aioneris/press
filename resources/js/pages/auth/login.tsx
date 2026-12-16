@@ -34,9 +34,14 @@ export default function Login({ mode, canResetPassword, codeSentTo, status }: Lo
     const emailCodes = features.magic_link;
     const canRegister = features.registration;
 
-    const [tab, setTab] = useState<Tab>(mode === 'register' && canRegister ? 'register' : 'sign-in');
+    const [tabChoice, setTab] = useState<Tab>(mode === 'register' && canRegister ? 'register' : 'sign-in');
     const [method, setMethod] = useState<Method>(passwords && (mode !== 'email' || !emailCodes) ? 'password' : 'email');
     const [changingEmail, setChangingEmail] = useState(false);
+
+    // Create account is a tab only with passwords. An emailed code signs in
+    // and signs up with the same form, so that view is just Sign in.
+    const usingPassword = (method === 'password' && passwords) || !emailCodes;
+    const tab: Tab = usingPassword ? tabChoice : 'sign-in';
 
     const enteringCode = emailCodes && mode === 'code' && !!codeSentTo && !changingEmail;
 
@@ -71,7 +76,7 @@ export default function Login({ mode, canResetPassword, codeSentTo, status }: Lo
                 <CodeForm email={codeSentTo} onChangeEmail={() => setChangingEmail(true)} />
             ) : (
                 <div className="flex flex-col gap-4">
-                    {canRegister && <Tabs value={tab} onChange={switchTab} />}
+                    {canRegister && usingPassword && <Tabs value={tab} onChange={switchTab} />}
 
                     {tab === 'register' && features.registration_approval && (
                         <p className="text-muted-foreground rounded-lg border px-3 py-2 text-xs">
@@ -79,14 +84,22 @@ export default function Login({ mode, canResetPassword, codeSentTo, status }: Lo
                         </p>
                     )}
 
-                    {(method === 'password' && passwords) || !emailCodes ? (
+                    {usingPassword ? (
                         tab === 'register' ? (
                             <RegisterForm />
                         ) : (
                             <PasswordForm canResetPassword={canResetPassword} />
                         )
                     ) : (
-                        <EmailForm register={tab === 'register'} defaultEmail={codeSentTo ?? ''} onSent={() => setChangingEmail(false)} />
+                        <>
+                            <EmailForm defaultEmail={codeSentTo ?? ''} onSent={() => setChangingEmail(false)} />
+                            {canRegister && (
+                                <p className="text-muted-foreground text-center text-xs">
+                                    New here? Enter your email and the code creates your account.
+                                    {features.registration_approval && ' New accounts join a waiting list until approved.'}
+                                </p>
+                            )}
+                        </>
                     )}
 
                     {passwords && emailCodes && (
@@ -262,38 +275,23 @@ function RegisterForm() {
     );
 }
 
-/** Ask for a code by email: to sign in, or (with a name) to create an account. */
-function EmailForm({ register, defaultEmail, onSent }: { register: boolean; defaultEmail: string; onSent: () => void }) {
-    const { data, setData, post, transform, processing, errors } = useForm({ name: '', email: defaultEmail });
+/** Ask for a code by email. A new address gets an account once its code is used, while registration is open. */
+function EmailForm({ defaultEmail, onSent }: { defaultEmail: string; onSent: () => void }) {
+    const { data, setData, post, processing, errors } = useForm({ email: defaultEmail });
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        // A name means "create my account"; signing in sends the email only.
-        transform((form) => (register ? form : { ...form, name: '' }));
         post(route('magic.send'), { preserveState: true, onSuccess: onSent });
     };
 
     return (
         <form className="grid gap-3.5" onSubmit={submit}>
-            {register && (
-                <Field id="code-name" label="Name" error={errors.name}>
-                    <Input
-                        id="code-name"
-                        required
-                        autoFocus
-                        autoComplete="name"
-                        value={data.name}
-                        onChange={(e) => setData('name', e.target.value)}
-                    />
-                </Field>
-            )}
-
             <Field id="code-email" label="Email address" error={errors.email}>
                 <Input
                     id="code-email"
                     type="email"
                     required
-                    autoFocus={!register}
+                    autoFocus
                     autoComplete="email"
                     value={data.email}
                     onChange={(e) => setData('email', e.target.value)}
@@ -303,7 +301,7 @@ function EmailForm({ register, defaultEmail, onSent }: { register: boolean; defa
 
             <Submit processing={processing}>
                 <Mail className="size-4" aria-hidden="true" />
-                {register ? 'Email me a code to create my account' : 'Email me a sign-in code'}
+                Email me a sign-in code
             </Submit>
         </form>
     );

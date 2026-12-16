@@ -605,6 +605,11 @@ class Design extends Page implements HasForms
     {
         return [
             Text::make('Menus are lists of links. Pick one for the header, footer columns and legal links. Links to pages that are not published are left out on the website.'),
+            Select::make('docs.menu')
+                ->label('Documentation sidebar')
+                ->options(fn () => $this->menuOptions())
+                ->placeholder('No menu')
+                ->helperText('Shown beside pages that use the Documentation layout. Top-level links become sections, their sub-links the pages in each.'),
             Repeater::make('menus')
                 ->hiddenLabel()
                 ->schema([

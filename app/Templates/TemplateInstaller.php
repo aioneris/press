@@ -57,6 +57,7 @@ final class TemplateInstaller
         private readonly SampleImages $images,
         private readonly Homepage $homepage,
         private readonly AuditLogger $audit,
+        private readonly TemplateStyling $styling,
     ) {}
 
     /**
@@ -140,19 +141,21 @@ final class TemplateInstaller
         $result = ['pages' => 0, 'posts' => 0, 'skipped' => [], 'renamed' => [], 'homepage' => null, 'design' => false];
 
         foreach ($definition['features'] ?? [] as $key => $enabled) {
-            if ($enabled === true) {
-                Setting::query()->updateOrCreate(['key' => $key], ['value' => 'true', 'type' => 'boolean', 'group' => 'features']);
+            if (is_bool($enabled)) {
+                Setting::query()->updateOrCreate(['key' => $key], ['value' => $enabled ? 'true' : 'false', 'type' => 'boolean', 'group' => 'features']);
             }
         }
 
         foreach ($definition['media'] ?? [] as $key => $spec) {
-            $file = isset($spec['source'])
-                ? $this->bundledImage($spec['source'], $spec['file'])
-                : $this->images->make($spec['file'], $spec['colors'], $spec['shape'] ?? 'waves', $spec['width'] ?? 1200, $spec['height'] ?? 800);
+            $file = match (true) {
+                isset($spec['source']) => $this->bundledImage($spec['source'], $spec['file']),
+                isset($spec['temp_file']) => $this->downloadedImage($spec['temp_file'], $spec['file']),
+                default => $this->images->make($spec['file'], $spec['colors'], $spec['shape'] ?? 'waves', $spec['width'] ?? 1200, $spec['height'] ?? 800),
+            };
 
             try {
                 // Sample pictures are kept apart from the site's own uploads.
-                $media = $this->uploader->upload($actor, $file, MediaVisibility::Public, $spec['alt'] ?? null, directory: 'demo/'.$template->key());
+                $media = $this->uploader->upload($actor, $file, MediaVisibility::Public, $spec['alt'] ?? null, $spec['caption'] ?? null, directory: 'demo/'.Str::slug($template->key()));
             } finally {
                 @unlink($file->getRealPath());
             }
@@ -288,6 +291,22 @@ final class TemplateInstaller
     }
 
     /**
+     * A picture fetched for the template (such as a stock photo), waiting in
+     * the temporary directory. The upload moves it and checks its contents.
+     */
+    private function downloadedImage(string $path, string $filename): UploadedFile
+    {
+        $real = realpath($path);
+        $temp = realpath(sys_get_temp_dir());
+
+        if ($real === false || $temp === false || ! str_starts_with($real, $temp.DIRECTORY_SEPARATOR) || ! is_file($real)) {
+            throw new RuntimeException("Template picture [{$filename}] is missing.");
+        }
+
+        return new UploadedFile($real, $filename, (string) mime_content_type($real), null, true);
+    }
+
+    /**
      * @param  array<string, mixed>  $design
      * @param  array<string, array<string, int|string|null>>  $refs
      * @param  array<string, array<string, string>>  $slugs
@@ -305,9 +324,13 @@ final class TemplateInstaller
         $document = $this->resolve([
             ...$design,
             'menus' => $menus,
-            'theme' => ['preset' => $template->preset(), ...ThemePresets::get($template->preset())],
-            // Custom CSS is the site owner's own work: a template never replaces it.
-            'custom_css' => $current['custom_css'],
+            // The preset, with any settings the template adjusts (design.theme).
+            'theme' => array_replace_recursive(['preset' => $template->preset(), ...ThemePresets::get($template->preset())], $design['theme'] ?? []),
+            // Custom CSS the site owner wrote is never replaced (see TemplateStyling).
+            'custom_css' => [
+                ...$current['custom_css'],
+                'website' => $this->styling->forInstall($current['custom_css']['website'] ?? null, $template),
+            ],
         ], $refs, $slugs);
 
         // A link to a page that was left out (or never created) is dropped
@@ -320,6 +343,10 @@ final class TemplateInstaller
         }
 
         $this->design->saveDraft($actor, $document, $this->design->state()->lock_version, 'template');
+
+        if ($document['custom_css']['website'] !== $current['custom_css']['website']) {
+            $this->styling->remember($document['custom_css']['website']);
+        }
 
         if ($publish) {
             $this->design->publish($actor, $this->design->state()->lock_version);

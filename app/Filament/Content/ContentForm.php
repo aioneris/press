@@ -6,11 +6,13 @@ use App\Blocks\BlockControls;
 use App\Enums\ContentVisibility;
 use App\Enums\PageTemplate;
 use App\Models\Category;
+use App\Models\Page;
 use App\Models\Post;
 use App\Models\SubscriptionPlan;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\VersionedModel;
+use App\Services\Content\ContentValidator;
 use App\Services\Website\SiteInfo;
 use App\Support\Features;
 use Filament\Forms\Components\Select;
@@ -59,8 +61,8 @@ final class ContentForm
                                 ->prefix(url($isPost ? '/blog' : '/').($isPost ? '/' : ''))
                                 ->required()
                                 ->maxLength(120)
-                                ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')
-                                ->helperText('Lowercase letters, numbers and dashes.'),
+                                ->regex(ContentValidator::slugPattern($isPost ? Post::class : Page::class))
+                                ->helperText($isPost ? 'Lowercase letters, numbers and dashes.' : 'Lowercase letters, numbers and dashes. Use / to place the page in a section, such as docs/installation.'),
                             ...($isPost ? [Textarea::make('excerpt')->rows(2)->maxLength(500)->helperText('Shown in post lists and used as the search description when none is set.')] : []),
                         ]),
                         BlockForm::builder(),
@@ -182,6 +184,7 @@ final class ContentForm
                         PageTemplate::Narrow->value => 'Narrow (reading width)',
                         PageTemplate::Sidebar->value => 'With sidebar',
                         PageTemplate::Blank->value => 'Blank (no header or footer)',
+                        PageTemplate::Docs->value => 'Documentation (sidebar menu and contents)',
                     ])
                     ->default(PageTemplate::Default->value)
                     ->selectablePlaceholder(false)

@@ -70,4 +70,16 @@ class MaintenanceModeEnabledTest extends TestCase
 
         $this->assertSame('allowed', $response->getContent());
     }
+
+    public function test_leaves_sign_in_admin_and_livewire_open(): void
+    {
+        foreach (['/login', '/admin/pages', '/livewire-1a2b3c4d/update', '/webhooks/stripe'] as $uri) {
+            $response = app(MaintenanceModeEnabled::class)->handle(
+                Request::create($uri, 'POST'),
+                fn () => response('allowed')
+            );
+
+            $this->assertSame('allowed', $response->getContent(), $uri);
+        }
+    }
 }

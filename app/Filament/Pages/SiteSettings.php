@@ -290,7 +290,7 @@ class SiteSettings extends Page implements HasForms
                                 ]),
                             Section::make('Newsletter')
                                 ->icon('heroicon-o-at-symbol')
-                                ->description('Sign-ups from newsletter forms, listed under Website › Subscribers.')
+                                ->description('Sign-ups from newsletter forms, listed under Components › Subscribers.')
                                 ->collapsible()
                                 ->collapsed()
                                 ->schema([
@@ -458,20 +458,20 @@ class SiteSettings extends Page implements HasForms
                                 ]),
                             Section::make('Maintenance')
                                 ->icon('heroicon-o-wrench-screwdriver')
-                                ->description('Pause member pages while you work on the site.')
+                                ->description('Pause the site for visitors while you work on it.')
                                 ->collapsible()
                                 ->collapsed()
                                 ->columns(1)
                                 ->schema([
                                     Toggle::make('features.maintenance_mode')
                                         ->label(__('message.maintenance_mode'))
-                                        ->helperText('Member pages pause and your message shows at the top. The website and staff with bypass access still work.')
+                                        ->helperText('Visitors see the maintenance page. Sign-in, the admin panel and staff with bypass access still work.')
                                         ->live(),
                                     Textarea::make(Features::MAINTENANCE_MESSAGE)
                                         ->label('Message at the top of every page')
                                         ->rows(2)
                                         ->maxLength(300)
-                                        ->placeholder('We are doing some maintenance. Signing in and member pages are paused for a short while.'),
+                                        ->placeholder('We are doing some maintenance. The site will be back shortly.'),
                                 ]),
                             Section::make('Sign-in and registration')
                                 ->icon('heroicon-o-key')

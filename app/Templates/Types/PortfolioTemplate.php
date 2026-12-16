@@ -37,7 +37,7 @@ final class PortfolioTemplate extends StarterTemplate
 
     public function definition(): array
     {
-        // Illustrations drawn for the sample site (sources in resources/demo/portfolio/src).
+        // Illustrations drawn for the sample site, in resources/demo/portfolio.
         $projects = [
             ['key' => 'p1', 'title' => 'Harbour Coffee', 'category' => 'Branding', 'description' => 'Identity and packaging for a neighbourhood roaster.', 'alt' => 'Illustration of Harbour Coffee bags and a takeaway cup with an anchor logo, and a barista pouring coffee'],
             ['key' => 'p2', 'title' => 'Field Notes App', 'category' => 'Digital', 'description' => 'Interface design for a note-taking app for researchers.', 'alt' => 'Illustration of a phone showing notes, a map and a checklist, held up by a researcher with a notebook'],

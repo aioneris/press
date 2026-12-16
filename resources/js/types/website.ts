@@ -74,6 +74,7 @@ export interface BlockDataMap {
         buttons: PublicButton[];
     };
     rich_text: { html: string };
+    callout: { variant: 'note' | 'tip' | 'warning' | 'danger'; title: string | null; html: string };
     image: { image: PublicImage; caption: string | null; alignment: 'left' | 'center' | 'right' | 'wide' | 'full' };
     section: { variant: 'single' | 'two_equal' | 'two_asymmetric' | 'three'; columns: { blocks: PublicBlock[] }[] };
     gallery: {
@@ -202,7 +203,7 @@ export type PublicBlock<T extends BlockType = BlockType> = {
     [K in T]: { id: string; type: K; data: BlockDataMap[K]; settings: BlockSettings };
 }[T];
 
-export type PageTemplate = 'default' | 'landing' | 'full_width' | 'narrow' | 'sidebar' | 'blank';
+export type PageTemplate = 'default' | 'landing' | 'full_width' | 'narrow' | 'sidebar' | 'blank' | 'docs';
 
 export interface PublicPage {
     id: number;
@@ -213,6 +214,8 @@ export interface PublicPage {
     show_footer: boolean;
     featured_image: PublicImage | null;
     blocks: PublicBlock[];
+    /** Headings for the Documentation layout's "On this page" list. */
+    toc?: TocHeading[];
     css_id: string;
     css_class: string | null;
 }
@@ -381,6 +384,8 @@ export interface SiteFooter {
 export interface SiteDesign {
     header: SiteHeader;
     footer: SiteFooter;
+    /** The Documentation layout's sidebar (empty when no menu is chosen). */
+    docs?: { menu: NavLink[] };
 }
 
 /** Shown while a visitor previews an unpublished website design. */

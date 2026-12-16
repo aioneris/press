@@ -325,8 +325,8 @@ test('super admins manage payment methods and review payments in the admin', fun
     app(ManualPayments::class)->markSent($this->member, $payment, 'TRF-9', null);
 
     $this->actingAs($this->superAdmin);
-    $this->get('/admin/payment-methods')->assertOk()->assertSee('Accept bank transfers');
-    $this->get('/admin/billing-payments')->assertOk()->assertSee($payment->reference);
+    $this->get('/admin/payments/payment-methods')->assertOk()->assertSee('Accept bank transfers');
+    $this->get('/admin/payments/billing-payments')->assertOk()->assertSee($payment->reference);
 
     Livewire::test(PaymentMethods::class)
         ->set('data.bank.account_number', '1112223334')
@@ -344,6 +344,6 @@ test('super admins manage payment methods and review payments in the admin', fun
 test('administrators cannot open the payment screens', function () {
     $this->actingAs(cmsUser('administrator'));
 
-    $this->get('/admin/payment-methods')->assertForbidden();
-    $this->get('/admin/billing-payments')->assertForbidden();
+    $this->get('/admin/payments/payment-methods')->assertForbidden();
+    $this->get('/admin/payments/billing-payments')->assertForbidden();
 });

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\Subscriptions;
 use App\Filament\Resources\CustomerSubscriptionResource\Pages;
 use App\Models\CustomerSubscription;
 use Filament\Actions\EditAction;
@@ -26,10 +27,9 @@ class CustomerSubscriptionResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-receipt-percent';
 
-    public static function getNavigationGroup(): ?string
-    {
-        return 'Billing';
-    }
+    protected static ?string $cluster = Subscriptions::class;
+
+    protected static ?string $navigationLabel = 'Customers';
 
     protected static ?int $navigationSort = 3;
 

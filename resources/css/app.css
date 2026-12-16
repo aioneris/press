@@ -311,3 +311,63 @@
     font-family: var(--site-font-heading);
     scroll-margin-top: 6rem;
 }
+
+/* Table cells hold a paragraph each: no paragraph spacing inside a cell. */
+.site-prose :where(td, th) > :where(p):only-child {
+    margin: 0;
+}
+
+/* The Documentation layout reads at body size, not the larger article size. */
+.site-docs .site-prose {
+    font-size: 1rem;
+    line-height: 1.75;
+}
+
+/*
+  Highlighted code (RichTextRenderer marks tokens with hljs-* classes).
+  The colours suit the dark code background; a site that gives code a
+  light background can set these in its custom CSS.
+*/
+.site-prose {
+    --site-code-comment: #94a3b8;
+    --site-code-keyword: #c4b5fd;
+    --site-code-string: #86efac;
+    --site-code-number: #fdba74;
+    --site-code-title: #93c5fd;
+    --site-code-attr: #f9a8d4;
+    --site-code-meta: #94a3b8;
+    --site-code-deletion: #fca5a5;
+}
+
+.site-prose :where(.hljs-comment, .hljs-quote) {
+    color: var(--site-code-comment);
+    font-style: italic;
+}
+
+.site-prose :where(.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-literal, .hljs-type, .hljs-doctag) {
+    color: var(--site-code-keyword);
+}
+
+.site-prose :where(.hljs-string, .hljs-regexp, .hljs-symbol, .hljs-template-variable, .hljs-addition, .hljs-bullet) {
+    color: var(--site-code-string);
+}
+
+.site-prose :where(.hljs-number) {
+    color: var(--site-code-number);
+}
+
+.site-prose :where(.hljs-title, .hljs-section, .hljs-selector-id, .hljs-selector-class) {
+    color: var(--site-code-title);
+}
+
+.site-prose :where(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-params, .hljs-name, .hljs-tag) {
+    color: var(--site-code-attr);
+}
+
+.site-prose :where(.hljs-meta) {
+    color: var(--site-code-meta);
+}
+
+.site-prose :where(.hljs-deletion) {
+    color: var(--site-code-deletion);
+}

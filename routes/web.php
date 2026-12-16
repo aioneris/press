@@ -15,7 +15,6 @@ use App\Http\Controllers\Website\SearchController;
 use App\Http\Controllers\Website\SectionPreviewController;
 use App\Http\Controllers\Website\SeoFilesController;
 use App\Http\Middleware\EnsureUserIsVerified;
-use App\Http\Middleware\MaintenanceModeEnabled;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -91,7 +90,6 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware([
         'members',
         EnsureUserIsVerified::class,
-        MaintenanceModeEnabled::class,
     ])->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
     });
