@@ -42,6 +42,7 @@ export default function PublicLayout({
     showHeader = true,
     showFooter = true,
     preview = false,
+    fullWidthHeader = false,
     cssId,
     cssClass,
 }: {
@@ -50,6 +51,8 @@ export default function PublicLayout({
     showHeader?: boolean;
     showFooter?: boolean;
     preview?: boolean;
+    /** Span the header across the whole window (the Documentation layout). */
+    fullWidthHeader?: boolean;
     /** HTML id for custom CSS: the editor's own or "page-12"/"post-7". */
     cssId?: string;
     /** The editor's CSS classes for this page or post. */
@@ -112,7 +115,7 @@ export default function PublicLayout({
                     </div>
                 )}
 
-                {showHeader && <SiteHeader header={design.header} name={siteName} />}
+                {showHeader && <SiteHeader header={design.header} name={siteName} fullWidth={fullWidthHeader} />}
 
                 <main id="main" className="flex-1">
                     {children}
