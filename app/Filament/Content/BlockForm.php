@@ -276,7 +276,7 @@ final class BlockForm
      */
     private function clean(string $type, array $data, string $formPath, string $storedPath): array
     {
-        if ($type === 'rich_text') {
+        if ($type === 'rich_text' || $type === 'callout') {
             $data['content'] = $this->normalizer->normalize($data['content'] ?? null);
         }
 

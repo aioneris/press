@@ -15,6 +15,7 @@ use App\Support\Features;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -178,6 +179,22 @@ final class SiteBlockFields
                     TextInput::make('link_url')->label('Link')->maxLength(2048)->placeholder('/about or https://...'),
                 ]),
             ],
+            'callout' => [
+                Grid::make(2)->schema([
+                    $this->form->variant($type, ['note' => 'Note', 'tip' => 'Tip', 'warning' => 'Warning', 'danger' => 'Danger'])->label('Kind'),
+                    TextInput::make('title')->maxLength(160)->placeholder('Note, Tip, Warning or Danger'),
+                ]),
+                RichEditor::make('content')
+                    ->label('Text')
+                    ->json()
+                    ->toolbarButtons([
+                        ['bold', 'italic', 'strike', 'link', 'code'],
+                        ['bulletList', 'orderedList', 'codeBlock'],
+                        ['undo', 'redo'],
+                    ])
+                    ->fileAttachments(false)
+                    ->required(),
+            ],
             'table_of_contents' => [
                 Grid::make(2)->schema([
                     TextInput::make('heading')->maxLength(160)->placeholder('On this page'),
@@ -192,7 +209,7 @@ final class SiteBlockFields
                     ->multiple()
                     ->maxItems(6)
                     ->options(fn () => SubscriptionPlan::query()->active()->ordered()->pluck('name', 'id')->all())
-                    ->helperText(new HtmlString('Leave empty to show every active plan. Prices come from <a class="underline" href="'.e(SubscriptionPlanResource::getUrl()).'">Billing › Plans</a>.')),
+                    ->helperText(new HtmlString('Leave empty to show every active plan. Prices come from <a class="underline" href="'.e(SubscriptionPlanResource::getUrl()).'">Administrative › Subscriptions › Plans</a>.')),
                 Grid::make(2)->schema([
                     Select::make('interval')->label('Show prices')->options(['monthly' => 'Monthly first', 'annually' => 'Yearly first'])->default('monthly')->selectablePlaceholder(false)->required(),
                     Toggle::make('show_features')->label('List plan features')->default(true)->inline(false),

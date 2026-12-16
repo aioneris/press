@@ -159,6 +159,7 @@ class BlockPresenter
                 'buttons' => $this->buttons($data['buttons']),
             ],
             'rich_text' => $this->richText($data),
+            'callout' => $this->callout($data),
             'image' => ($image = $this->media->image($data['media_id'], $data['alt'])) ? [
                 'image' => $image,
                 'caption' => $data['caption'],
@@ -310,6 +311,17 @@ class BlockPresenter
         array_push($this->headings, ...$rendered['headings']);
 
         return ['html' => $rendered['html']];
+    }
+
+    /**
+     * A callout's headings stay out of the page's table of contents.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function callout(array $data): array
+    {
+        return ['variant' => $data['variant'], 'title' => $data['title'], 'html' => $this->richText->render($data['content'])['html']];
     }
 
     /**

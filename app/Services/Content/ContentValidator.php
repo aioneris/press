@@ -33,6 +33,9 @@ class ContentValidator
 {
     public const SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
 
+    /** A page may sit under up to four sections, such as docs/getting-started/installation. */
+    public const PAGE_SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*){0,4}$/';
+
     private const WORDS_PER_MINUTE = 200;
 
     public function __construct(
@@ -114,7 +117,7 @@ class ContentValidator
 
         $slug = $snapshot['slug'] ?? null;
 
-        if (! is_string($slug) || ! preg_match(self::SLUG_PATTERN, $slug)) {
+        if (! is_string($slug) || ! preg_match(self::slugPattern($content::class), $slug)) {
             $errors['slug'][] = 'The slug is invalid.';
         } elseif ($content instanceof Page && $this->reservedSlugs->isReserved($slug)) {
             $errors['slug'][] = 'This URL is reserved by the application.';
@@ -193,7 +196,7 @@ class ContentValidator
 
         $rules = [
             'title' => ['required', 'string', 'max:200'],
-            'slug' => ['required', 'string', 'max:120', 'regex:'.self::SLUG_PATTERN, $this->slugRule($class, $content)],
+            'slug' => ['required', 'string', 'max:120', 'regex:'.self::slugPattern($class), $this->slugRule($class, $content)],
             'blocks' => ['present', 'array'],
             'featured_image_id' => ['nullable', 'integer', 'min:1'],
             'seo' => ['array:title,description,og_title,og_description,canonical_url,noindex,og_image_id'],
@@ -238,6 +241,14 @@ class ContentValidator
     /**
      * @param  class-string<VersionedModel>  $class
      */
+    /**
+     * The address pattern for a page or post slug: pages may be nested.
+     */
+    public static function slugPattern(string $class): string
+    {
+        return is_a($class, Page::class, true) ? self::PAGE_SLUG_PATTERN : self::SLUG_PATTERN;
+    }
+
     private function slugRule(string $class, ?VersionedModel $content): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($class, $content): void {
