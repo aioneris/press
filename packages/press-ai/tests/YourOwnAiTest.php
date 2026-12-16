@@ -101,7 +101,8 @@ test('a connection saved in the admin is encrypted, wins over .env and keeps key
     expect(config('press-ai.providers.compatible.api_key'))->toBe('secret-local');
 
     Connection::save(['provider' => 'compatible', 'compatible_base_url' => 'http://10.0.0.5:8000/v1', 'compatible_model' => 'qwen', 'pictures' => 'drawn'], ['press_ai.compatible.api_key']);
-    expect(config('press-ai.providers.compatible.api_key'))->toBeNull()
+    // Back to .env, which may hold an empty value (null without the line, '' with it).
+    expect(filled(config('press-ai.providers.compatible.api_key')))->toBeFalse()
         ->and(Setting::query()->where('key', 'press_ai.compatible.api_key')->exists())->toBeFalse();
 });
 
