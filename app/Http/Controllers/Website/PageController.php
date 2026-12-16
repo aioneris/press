@@ -47,7 +47,7 @@ class PageController extends Controller
     {
         $slug = $fallbackPlaceholder;
 
-        if (! preg_match(ContentValidator::SLUG_PATTERN, $slug)) {
+        if (! preg_match(ContentValidator::PAGE_SLUG_PATTERN, $slug)) {
             abort(404);
         }
 

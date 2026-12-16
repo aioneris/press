@@ -12,9 +12,13 @@ final class ReservedSlugs
 {
     public function __construct(private readonly Router $router) {}
 
+    /**
+     * Whether a slug would shadow the application: for a nested page
+     * (docs/installation) its first segment decides.
+     */
     public function isReserved(string $slug): bool
     {
-        return in_array(strtolower($slug), $this->all(), true);
+        return in_array(strtolower(explode('/', $slug)[0]), $this->all(), true);
     }
 
     /**
