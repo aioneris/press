@@ -3,7 +3,7 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
-         defaultTestSuite="Unit,Feature"
+         defaultTestSuite="Unit,Feature,PressAi"
 >
     <testsuites>
         <testsuite name="Unit">
@@ -11,6 +11,10 @@
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
+        </testsuite>
+        <!-- Build with AI (packages/press-ai), tested against this application. -->
+        <testsuite name="PressAi">
+            <directory>packages/press-ai/tests</directory>
         </testsuite>
         <!-- Real-browser workflows, left out of the default run (needs Playwright). -->
         <testsuite name="Browser">

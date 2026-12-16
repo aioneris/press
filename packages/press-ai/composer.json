@@ -1,0 +1,29 @@
+{
+    "name": "chikaima/press-ai",
+    "description": "Build a Press by C website with your own AI: Anthropic, OpenAI or a private, self-hosted model. Your key, your data.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "anthropic-ai/sdk": "^1.20",
+        "guzzlehttp/guzzle": "^7.9",
+        "league/commonmark": "^2.7",
+        "openai-php/client": "^0.22"
+    },
+    "autoload": {
+        "psr-4": {
+            "Chikaima\\PressAi\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Chikaima\\PressAi\\PressAiServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}

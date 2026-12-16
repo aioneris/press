@@ -14,6 +14,7 @@
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
+@source '../../../../packages/press-ai/resources/views/**/*';
 
 /* Layout: white chrome on a faint slate canvas, as on the website. */
 .fi-body {
@@ -1049,4 +1050,14 @@
         animation: none;
         box-shadow: 0 0 0 2px rgb(239 68 68 / 0.35);
     }
+}
+
+/* Side menus inside a section (Administrative › Subscriptions): narrow, so the page keeps its width. */
+.fi-page-sub-navigation-sidebar-ctn {
+    width: 11rem;
+    flex-shrink: 0;
+}
+
+.fi-page.fi-page-has-sub-navigation-start .fi-page-main {
+    gap: 1.5rem;
 }

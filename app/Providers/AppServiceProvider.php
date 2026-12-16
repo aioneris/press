@@ -6,6 +6,7 @@ use App\Blocks\BlockRegistry;
 use App\Blocks\BlockType;
 use App\Blocks\Types\AnnouncementBlock;
 use App\Blocks\Types\AuthorBlock;
+use App\Blocks\Types\CalloutBlock;
 use App\Blocks\Types\CallToActionBlock;
 use App\Blocks\Types\ContactDetailsBlock;
 use App\Blocks\Types\FaqBlock;
@@ -98,6 +99,7 @@ class AppServiceProvider extends ServiceProvider
         FormBlock::class,
         PricingTableBlock::class,
         ReusableSectionBlock::class,
+        CalloutBlock::class,
     ];
 
     /**
