@@ -7,6 +7,7 @@ import { ArrowRight, ChevronDown, Menu, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { FOCUS_RING, SmartLink } from './links';
 import { SECTION_LINK_EVENT } from './section-links';
+import { socialNetwork, socialNetworkForUrl } from './social';
 import { ThemeToggle } from './theme-toggle';
 
 function SearchButton() {
@@ -21,6 +22,36 @@ function SearchButton() {
         >
             <Search className="size-5" aria-hidden="true" />
         </Link>
+    );
+}
+
+/** Menu links to GitHub, X and other networks, shown as icons after the header buttons. */
+function IconLinks({ items }: { items: NavLink[] }) {
+    return (
+        <ul className="site-header-icons ms-2 flex items-center gap-1.5 sm:ms-3">
+            {items.map((item, index) => {
+                const network = socialNetwork(socialNetworkForUrl(item.url) ?? 'website');
+                const Icon = network.icon;
+
+                return (
+                    <li key={index}>
+                        <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener"
+                            title={item.label || network.label}
+                            className={cn(
+                                'bg-site-text text-site-background inline-flex size-10 items-center justify-center rounded-lg shadow-sm transition hover:opacity-85',
+                                FOCUS_RING,
+                            )}
+                        >
+                            <Icon className="size-5" aria-hidden="true" />
+                            <span className="sr-only">{item.label || network.label}</span>
+                        </a>
+                    </li>
+                );
+            })}
+        </ul>
     );
 }
 
@@ -172,15 +203,24 @@ function useAccountLinks(header: SiteHeaderConfig): SiteCta[] {
     return links;
 }
 
-export function SiteHeader({ header, name }: { header: SiteHeaderConfig; name: string }) {
+/**
+ * The site header. fullWidth spans the whole window instead of the page
+ * column, for layouts that start at the window's edge (Documentation).
+ */
+export function SiteHeader({ header, name, fullWidth = false }: { header: SiteHeaderConfig; name: string; fullWidth?: boolean }) {
+    const container = fullWidth ? 'mx-auto max-w-none px-5' : 'max-w-site mx-auto px-6';
     const { auth } = usePage<SharedData>().props;
     const [mobileOpen, setMobileOpen] = useState(false);
     const account = useAccountLinks(header);
     const register = header.show_register && !auth?.user ? { label: 'Sign up', url: route('register', undefined, false) } : null;
     const primary = header.primary_cta ?? register;
-    const menu = header.layout === 'minimal' ? [] : header.menu;
+    // Top-level links to GitHub, X and the like show as icons after the buttons.
+    const isIcon = (item: NavLink) => !!item.url && !item.children?.length && socialNetworkForUrl(item.url) !== null;
+    const icons = header.layout === 'minimal' ? [] : header.menu.filter(isIcon);
+    const textMenu = header.menu.filter((item) => !isIcon(item));
+    const menu = header.layout === 'minimal' ? [] : textMenu;
     const half = Math.ceil(menu.length / 2);
-    const hasMobileMenu = header.menu.length > 0 || account.length > 0 || !!header.secondary_cta || (!!register && !!header.primary_cta);
+    const hasMobileMenu = textMenu.length > 0 || account.length > 0 || !!header.secondary_cta || (!!register && !!header.primary_cta);
 
     const menuButton = useRef<HTMLButtonElement>(null);
 
@@ -233,6 +273,7 @@ export function SiteHeader({ header, name }: { header: SiteHeaderConfig; name: s
                     <Cta cta={primary} primary />
                 </div>
             )}
+            {icons.length > 0 && <IconLinks items={icons} />}
             {hasMobileMenu && (
                 <button
                     ref={menuButton}
@@ -272,7 +313,7 @@ export function SiteHeader({ header, name }: { header: SiteHeaderConfig; name: s
             )}
 
             {header.layout === 'centered' ? (
-                <div className="max-w-site mx-auto px-6">
+                <div className={container}>
                     <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4">
                         <div />
                         <Brand name={name} />
@@ -281,7 +322,7 @@ export function SiteHeader({ header, name }: { header: SiteHeaderConfig; name: s
                     <DesktopNav items={menu} className="hidden justify-center pb-3 lg:flex" />
                 </div>
             ) : header.layout === 'split' ? (
-                <div className="max-w-site mx-auto grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 px-6">
+                <div className={cn(container, 'grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4')}>
                     <DesktopNav items={menu.slice(0, half)} className="hidden lg:flex" />
                     <div className="lg:hidden" />
                     <Brand name={name} />
@@ -291,7 +332,7 @@ export function SiteHeader({ header, name }: { header: SiteHeaderConfig; name: s
                     </div>
                 </div>
             ) : (
-                <div className="max-w-site mx-auto flex h-16 items-center justify-between gap-6 px-6">
+                <div className={cn(container, 'flex h-16 items-center justify-between gap-6')}>
                     <Brand name={name} />
                     <div className="flex items-center gap-3">
                         <DesktopNav items={menu} className="hidden lg:flex" />
@@ -310,9 +351,9 @@ export function SiteHeader({ header, name }: { header: SiteHeaderConfig; name: s
                             : 'border-site-border border-t',
                     )}
                 >
-                    <nav aria-label="Mobile" className="max-w-site mx-auto px-6 py-4">
+                    <nav aria-label="Mobile" className={cn(container, 'py-4')}>
                         <ul className="flex flex-col">
-                            {header.menu.map((item, index) => (
+                            {textMenu.map((item, index) => (
                                 <li key={index} className="border-site-border border-b last:border-0">
                                     {item.url ? (
                                         <MenuLink link={item} className={cn('block py-3 font-medium', FOCUS_RING)} />
