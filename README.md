@@ -2,7 +2,17 @@
 
 # Press by C
 
-Press by C is a self-hosted CMS and website builder with structured content blocks, revisions, review, and scheduled publishing.
+Press by C is a privacy-first, self-hosted CMS and website builder with structured content blocks, revisions, review, and scheduled publishing.
+
+## Privacy first
+
+Your website, your server, your data. Press by C is built so that nothing about you, your visitors or your content has to leave your own infrastructure.
+
+- **Self-hosted.** Everything runs on a server you control. There is no account to create with us, no licence check and no telemetry. The update check asks GitHub for the latest release only when you click it.
+- **Your own AI, if you want it.** **Website › Build with AI** builds a site from a description using a provider account you already have (Anthropic or OpenAI) or a private model you run yourself (Ollama, vLLM, LM Studio or any OpenAI-compatible server). Requests go straight from your server to the provider you choose, with your key. Press by C runs no AI service in between and never sees your descriptions, keys or content. See [packages/press-ai](packages/press-ai/README.md).
+- **Secrets stay encrypted.** Settings entered in the admin, including API keys for email, storage, payments and AI, are stored encrypted in your own database. AI keys are write-only: once saved they can be replaced or removed, never read back.
+- **Only the services you choose.** Third-party services (email delivery, cloud storage, payments, external analytics, stock photos, AI) are optional, and each one uses your own account.
+- **Open source.** MIT licensed, so you can read exactly what it does with your data.
 
 **[Read the documentation](https://pressbyc.com)** for the full installation guide and instructions for using Press by C.
 
