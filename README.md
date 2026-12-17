@@ -21,7 +21,7 @@ Your website, your server, your data. Press by C is built so that nothing about 
 Requires PHP 8.3+, Composer, and Docker.
 
 ```bash
-git clone https://github.com/chikaima-projects/press.git press-by-c
+git clone https://github.com/aioneris/press.git press-by-c
 cd press-by-c
 cp .env.example .env
 composer install

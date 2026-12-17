@@ -1,6 +1,6 @@
 # Press AI
 
-Build a [Press by C](https://github.com/chikaima-projects/press) website from a description, with **your own AI**.
+Build a [Press by C](https://github.com/aioneris/press) website from a description, with **your own AI**.
 
 Press brings no AI of its own and runs no AI service in between. You connect a provider account you already have (Anthropic or OpenAI), or a model you run yourself behind an OpenAI-compatible API (Ollama, vLLM, LM Studio, LocalAI or a gateway in your own network). Requests go from your server straight to that provider, with your key. Press by C never sees your descriptions, keys or content.
 
@@ -32,7 +32,7 @@ Each run is recorded in `press_ai_generations` with its progress, result and tok
 
 ## Providers
 
-One interface (`Chikaima\PressAi\LanguageModels\LanguageModel`) with three drivers:
+One interface (`Aioneris\PressAi\LanguageModels\LanguageModel`) with three drivers:
 
 | Provider     | Driver                     | Notes                                                                                                                                                 |
 | ------------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -93,7 +93,7 @@ php artisan press-ai:build "…" --pictures=stock             # drawn, stock or 
 
 ## Development
 
-The package lives in `packages/press-ai` and is installed from there (a Composer path repository, symlinked into `vendor/chikaima/press-ai`). Tests run with the application's suite, against the real application, and never call a provider:
+The package lives in `packages/press-ai` and is installed from there (a Composer path repository, symlinked into `vendor/aioneris/press-ai`). Tests run with the application's suite, against the real application, and never call a provider:
 
 ```bash
 php artisan test --testsuite=PressAi
