@@ -267,7 +267,7 @@ test('the command line can check for a release', function () {
 test('official releases are used unless a fork is set', function () {
     Setting::query()->where('key', 'updates.repository')->sole()->update(['value' => '']);
 
-    expect(app(UpdateManager::class)->repository())->toBe('chikaima-projects/Press');
+    expect(app(UpdateManager::class)->repository())->toBe('aioneris/press');
 });
 
 test('the release is fetched from the update repository, with the token kept out of the command', function () {

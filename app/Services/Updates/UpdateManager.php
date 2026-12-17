@@ -50,7 +50,7 @@ class UpdateManager
     /**
      * Where official Press by C releases are published.
      */
-    public const OFFICIAL_REPOSITORY = 'chikaima-projects/Press';
+    public const OFFICIAL_REPOSITORY = 'aioneris/press';
 
     private const REPOSITORY_PATTERN = '/^[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/';
 
