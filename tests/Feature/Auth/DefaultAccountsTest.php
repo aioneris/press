@@ -56,15 +56,14 @@ test('accounts whose password was already changed are not flagged', function () 
         ->and(starterAccount('user1')->must_change_password)->toBeTrue();
 });
 
-test('the starter accounts move from pressbyc.com to pressbyc.com', function () {
+test('the starter accounts stay on pressbyc.com through the domain migration', function () {
     pressbycDomainMigration()->down();
 
-    expect(User::where('email', 'like', '%@pressbyc.com')->exists())->toBeFalse()
-        ->and(User::where('email', 'demo@pressbyc.com')->exists())->toBeTrue();
+    expect(User::where('email', 'demo@pressbyc.com')->exists())->toBeTrue();
 
     pressbycDomainMigration()->up();
 
-    expect(User::where('email', 'like', '%@pressbyc.com')->exists())->toBeFalse()
+    expect(User::where('email', 'demo@pressbyc.com')->exists())->toBeTrue()
         ->and(starterAccount('demo')->isSuperAdmin())->toBeTrue()
         ->and(starterAccount('user2')->exists)->toBeTrue();
 });
