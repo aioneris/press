@@ -1,18 +1,18 @@
 <?php
 
+use Aioneris\PressAi\Pictures\Pictures;
+use Aioneris\PressAi\SiteBuilder\BlockCatalogue;
+use Aioneris\PressAi\SiteBuilder\BrandTheme;
+use Aioneris\PressAi\SiteBuilder\MarkdownToRichText;
+use Aioneris\PressAi\SiteBuilder\PageWriter;
+use Aioneris\PressAi\SiteBuilder\SiteGenerator;
+use Aioneris\PressAi\SiteBuilder\SitePlanner;
+use Aioneris\PressAi\SiteBuilder\Usage;
+use Aioneris\PressAi\Tests\Support\BakerySite;
+use Aioneris\PressAi\Tests\Support\ScriptedLanguageModel;
 use App\Blocks\BlockRegistry;
 use App\Services\Design\Contrast;
 use App\Services\Design\ThemePresets;
-use Chikaima\PressAi\Pictures\Pictures;
-use Chikaima\PressAi\SiteBuilder\BlockCatalogue;
-use Chikaima\PressAi\SiteBuilder\BrandTheme;
-use Chikaima\PressAi\SiteBuilder\MarkdownToRichText;
-use Chikaima\PressAi\SiteBuilder\PageWriter;
-use Chikaima\PressAi\SiteBuilder\SiteGenerator;
-use Chikaima\PressAi\SiteBuilder\SitePlanner;
-use Chikaima\PressAi\SiteBuilder\Usage;
-use Chikaima\PressAi\Tests\Support\BakerySite;
-use Chikaima\PressAi\Tests\Support\ScriptedLanguageModel;
 use Tests\TestCase;
 
 require_once __DIR__.'/Support/ScriptedLanguageModel.php';

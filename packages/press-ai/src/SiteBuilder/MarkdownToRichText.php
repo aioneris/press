@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\SiteBuilder;
+namespace Aioneris\PressAi\SiteBuilder;
 
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;

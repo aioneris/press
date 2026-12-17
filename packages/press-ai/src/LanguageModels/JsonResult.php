@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\LanguageModels;
+namespace Aioneris\PressAi\LanguageModels;
 
 /**
  * A JSON answer and what it cost in tokens (recorded with each build).

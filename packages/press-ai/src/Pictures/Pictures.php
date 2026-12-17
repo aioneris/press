@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\Pictures;
+namespace Aioneris\PressAi\Pictures;
 
 /**
  * Where a build's pictures come from, as chosen for the build:

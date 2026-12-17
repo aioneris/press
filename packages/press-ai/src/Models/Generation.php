@@ -1,10 +1,10 @@
 <?php
 
-namespace Chikaima\PressAi\Models;
+namespace Aioneris\PressAi\Models;
 
+use Aioneris\PressAi\Pictures\Pictures;
+use Aioneris\PressAi\SiteBuilder\Usage;
 use App\Models\User;
-use Chikaima\PressAi\Pictures\Pictures;
-use Chikaima\PressAi\SiteBuilder\Usage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

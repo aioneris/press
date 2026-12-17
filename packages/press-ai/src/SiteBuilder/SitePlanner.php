@@ -1,14 +1,14 @@
 <?php
 
-namespace Chikaima\PressAi\SiteBuilder;
+namespace Aioneris\PressAi\SiteBuilder;
 
+use Aioneris\PressAi\LanguageModels\JsonRequest;
+use Aioneris\PressAi\LanguageModels\LanguageModel;
+use Aioneris\PressAi\Pictures\Pictures;
 use App\Services\Design\DesignDocument;
 use App\Services\Design\ThemeOptions;
 use App\Services\Design\ThemePresets;
 use App\Templates\SampleImages;
-use Chikaima\PressAi\LanguageModels\JsonRequest;
-use Chikaima\PressAi\LanguageModels\LanguageModel;
-use Chikaima\PressAi\Pictures\Pictures;
 use Illuminate\Support\Str;
 
 /**

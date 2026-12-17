@@ -1,13 +1,13 @@
 <?php
 
-namespace Chikaima\PressAi;
+namespace Aioneris\PressAi;
 
+use Aioneris\PressAi\Console\BuildCommand;
+use Aioneris\PressAi\Console\CheckCommand;
+use Aioneris\PressAi\Filament\Pages\BuildWithAi;
+use Aioneris\PressAi\LanguageModels\LanguageModel;
+use Aioneris\PressAi\LanguageModels\LanguageModelManager;
 use App\Extensions\AdminPanelExtensions;
-use Chikaima\PressAi\Console\BuildCommand;
-use Chikaima\PressAi\Console\CheckCommand;
-use Chikaima\PressAi\Filament\Pages\BuildWithAi;
-use Chikaima\PressAi\LanguageModels\LanguageModel;
-use Chikaima\PressAi\LanguageModels\LanguageModelManager;
 use Filament\Panel;
 use Illuminate\Support\ServiceProvider;
 

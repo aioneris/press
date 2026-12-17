@@ -1,10 +1,10 @@
 <?php
 
-namespace Chikaima\PressAi;
+namespace Aioneris\PressAi;
 
+use Aioneris\PressAi\LanguageModels\LanguageModelManager;
+use Aioneris\PressAi\Pictures\Pictures;
 use App\Models\Setting;
-use Chikaima\PressAi\LanguageModels\LanguageModelManager;
-use Chikaima\PressAi\Pictures\Pictures;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 

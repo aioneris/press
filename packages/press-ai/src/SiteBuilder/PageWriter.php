@@ -1,10 +1,10 @@
 <?php
 
-namespace Chikaima\PressAi\SiteBuilder;
+namespace Aioneris\PressAi\SiteBuilder;
 
+use Aioneris\PressAi\LanguageModels\JsonRequest;
+use Aioneris\PressAi\LanguageModels\LanguageModel;
 use App\Blocks\BlockRegistry;
-use Chikaima\PressAi\LanguageModels\JsonRequest;
-use Chikaima\PressAi\LanguageModels\LanguageModel;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use JsonException;

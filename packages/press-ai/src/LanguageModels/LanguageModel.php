@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\LanguageModels;
+namespace Aioneris\PressAi\LanguageModels;
 
 /**
  * A language model provider (Anthropic or OpenAI) behind one interface, so

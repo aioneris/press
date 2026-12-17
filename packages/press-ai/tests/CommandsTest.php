@@ -1,9 +1,9 @@
 <?php
 
-use Chikaima\PressAi\LanguageModels\LanguageModelException;
-use Chikaima\PressAi\Models\Generation;
-use Chikaima\PressAi\Tests\Support\BakerySite;
-use Chikaima\PressAi\Tests\Support\ScriptedLanguageModel;
+use Aioneris\PressAi\LanguageModels\LanguageModelException;
+use Aioneris\PressAi\Models\Generation;
+use Aioneris\PressAi\Tests\Support\BakerySite;
+use Aioneris\PressAi\Tests\Support\ScriptedLanguageModel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;

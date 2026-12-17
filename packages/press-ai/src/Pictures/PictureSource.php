@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\Pictures;
+namespace Aioneris\PressAi\Pictures;
 
 /**
  * Where a site's pictures come from: stock photos or an image model.

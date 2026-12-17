@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\SiteBuilder;
+namespace Aioneris\PressAi\SiteBuilder;
 
 use App\Services\Design\Contrast;
 use App\Services\Design\ThemeOptions;

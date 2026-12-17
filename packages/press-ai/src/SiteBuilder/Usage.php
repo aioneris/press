@@ -1,10 +1,10 @@
 <?php
 
-namespace Chikaima\PressAi\SiteBuilder;
+namespace Aioneris\PressAi\SiteBuilder;
 
-use Chikaima\PressAi\LanguageModels\JsonResult;
-use Chikaima\PressAi\Pictures\GeneratedPictures;
-use Chikaima\PressAi\Pictures\PictureSource;
+use Aioneris\PressAi\LanguageModels\JsonResult;
+use Aioneris\PressAi\Pictures\GeneratedPictures;
+use Aioneris\PressAi\Pictures\PictureSource;
 
 /**
  * Tokens used across the requests of one generation, and the pictures it

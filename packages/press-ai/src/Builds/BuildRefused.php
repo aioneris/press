@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\Builds;
+namespace Aioneris\PressAi\Builds;
 
 use RuntimeException;
 

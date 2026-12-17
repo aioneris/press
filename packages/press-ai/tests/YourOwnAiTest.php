@@ -1,14 +1,14 @@
 <?php
 
+use Aioneris\PressAi\Connection;
+use Aioneris\PressAi\Filament\Pages\BuildWithAi;
+use Aioneris\PressAi\Jobs\GenerateSite;
+use Aioneris\PressAi\LanguageModels\CompatibleLanguageModel;
+use Aioneris\PressAi\LanguageModels\JsonRequest;
+use Aioneris\PressAi\LanguageModels\LanguageModelException;
+use Aioneris\PressAi\LanguageModels\LanguageModelManager;
+use Aioneris\PressAi\Models\Generation;
 use App\Models\Setting;
-use Chikaima\PressAi\Connection;
-use Chikaima\PressAi\Filament\Pages\BuildWithAi;
-use Chikaima\PressAi\Jobs\GenerateSite;
-use Chikaima\PressAi\LanguageModels\CompatibleLanguageModel;
-use Chikaima\PressAi\LanguageModels\JsonRequest;
-use Chikaima\PressAi\LanguageModels\LanguageModelException;
-use Chikaima\PressAi\LanguageModels\LanguageModelManager;
-use Chikaima\PressAi\Models\Generation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;

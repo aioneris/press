@@ -1,17 +1,17 @@
 <?php
 
-namespace Chikaima\PressAi\Jobs;
+namespace Aioneris\PressAi\Jobs;
 
+use Aioneris\PressAi\LanguageModels\LanguageModelException;
+use Aioneris\PressAi\LanguageModels\LanguageModelManager;
+use Aioneris\PressAi\Models\Generation;
+use Aioneris\PressAi\Pictures\Picture;
+use Aioneris\PressAi\SiteBuilder\SiteGenerator;
+use Aioneris\PressAi\SiteBuilder\SitePlanner;
+use Aioneris\PressAi\SiteBuilder\Usage;
 use App\Models\Page;
 use App\Templates\StarterHomepage;
 use App\Templates\TemplateInstaller;
-use Chikaima\PressAi\LanguageModels\LanguageModelException;
-use Chikaima\PressAi\LanguageModels\LanguageModelManager;
-use Chikaima\PressAi\Models\Generation;
-use Chikaima\PressAi\Pictures\Picture;
-use Chikaima\PressAi\SiteBuilder\SiteGenerator;
-use Chikaima\PressAi\SiteBuilder\SitePlanner;
-use Chikaima\PressAi\SiteBuilder\Usage;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;

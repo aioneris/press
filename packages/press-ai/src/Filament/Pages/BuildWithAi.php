@@ -1,18 +1,18 @@
 <?php
 
-namespace Chikaima\PressAi\Filament\Pages;
+namespace Aioneris\PressAi\Filament\Pages;
 
+use Aioneris\PressAi\Builds\BuildRefused;
+use Aioneris\PressAi\Builds\StartBuild;
+use Aioneris\PressAi\Connection;
+use Aioneris\PressAi\LanguageModels\JsonRequest;
+use Aioneris\PressAi\LanguageModels\LanguageModelException;
+use Aioneris\PressAi\LanguageModels\LanguageModelManager;
+use Aioneris\PressAi\Models\Generation;
+use Aioneris\PressAi\Pictures\Pictures;
+use Aioneris\PressAi\PressAiServiceProvider;
 use App\Filament\Resources\PageResource;
 use App\Support\Features;
-use Chikaima\PressAi\Builds\BuildRefused;
-use Chikaima\PressAi\Builds\StartBuild;
-use Chikaima\PressAi\Connection;
-use Chikaima\PressAi\LanguageModels\JsonRequest;
-use Chikaima\PressAi\LanguageModels\LanguageModelException;
-use Chikaima\PressAi\LanguageModels\LanguageModelManager;
-use Chikaima\PressAi\Models\Generation;
-use Chikaima\PressAi\Pictures\Pictures;
-use Chikaima\PressAi\PressAiServiceProvider;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;

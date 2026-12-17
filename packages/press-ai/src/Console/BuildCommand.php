@@ -1,11 +1,11 @@
 <?php
 
-namespace Chikaima\PressAi\Console;
+namespace Aioneris\PressAi\Console;
 
+use Aioneris\PressAi\Builds\BuildRefused;
+use Aioneris\PressAi\Builds\StartBuild;
+use Aioneris\PressAi\Models\Generation;
 use App\Models\User;
-use Chikaima\PressAi\Builds\BuildRefused;
-use Chikaima\PressAi\Builds\StartBuild;
-use Chikaima\PressAi\Models\Generation;
 use Illuminate\Console\Command;
 use Illuminate\Validation\ValidationException;
 

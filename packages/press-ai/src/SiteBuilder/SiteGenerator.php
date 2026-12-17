@@ -1,10 +1,10 @@
 <?php
 
-namespace Chikaima\PressAi\SiteBuilder;
+namespace Aioneris\PressAi\SiteBuilder;
 
-use Chikaima\PressAi\LanguageModels\LanguageModel;
-use Chikaima\PressAi\Pictures\Picture;
-use Chikaima\PressAi\Pictures\Pictures;
+use Aioneris\PressAi\LanguageModels\LanguageModel;
+use Aioneris\PressAi\Pictures\Picture;
+use Aioneris\PressAi\Pictures\Pictures;
 use Closure;
 
 /**

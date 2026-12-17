@@ -1,5 +1,11 @@
 <?php
 
+use Aioneris\PressAi\Jobs\GenerateSite;
+use Aioneris\PressAi\LanguageModels\LanguageModelException;
+use Aioneris\PressAi\Models\Generation;
+use Aioneris\PressAi\PressAiServiceProvider;
+use Aioneris\PressAi\Tests\Support\BakerySite;
+use Aioneris\PressAi\Tests\Support\ScriptedLanguageModel;
 use App\Models\Form;
 use App\Models\Media;
 use App\Models\Page;
@@ -7,12 +13,6 @@ use App\Services\Content\ContentDraftService;
 use App\Services\Design\SiteDesignService;
 use App\Services\Website\Homepage;
 use App\Templates\StarterHomepage;
-use Chikaima\PressAi\Jobs\GenerateSite;
-use Chikaima\PressAi\LanguageModels\LanguageModelException;
-use Chikaima\PressAi\Models\Generation;
-use Chikaima\PressAi\PressAiServiceProvider;
-use Chikaima\PressAi\Tests\Support\BakerySite;
-use Chikaima\PressAi\Tests\Support\ScriptedLanguageModel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;

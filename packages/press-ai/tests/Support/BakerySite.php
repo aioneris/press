@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\Tests\Support;
+namespace Aioneris\PressAi\Tests\Support;
 
 /**
  * Replies a model might give for a small bakery website.

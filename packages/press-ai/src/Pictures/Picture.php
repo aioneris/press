@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\Pictures;
+namespace Aioneris\PressAi\Pictures;
 
 /**
  * A picture fetched for a site, waiting in the temporary directory until

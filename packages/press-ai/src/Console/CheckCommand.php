@@ -1,10 +1,10 @@
 <?php
 
-namespace Chikaima\PressAi\Console;
+namespace Aioneris\PressAi\Console;
 
-use Chikaima\PressAi\LanguageModels\JsonRequest;
-use Chikaima\PressAi\LanguageModels\LanguageModelException;
-use Chikaima\PressAi\LanguageModels\LanguageModelManager;
+use Aioneris\PressAi\LanguageModels\JsonRequest;
+use Aioneris\PressAi\LanguageModels\LanguageModelException;
+use Aioneris\PressAi\LanguageModels\LanguageModelManager;
 use Illuminate\Console\Command;
 
 class CheckCommand extends Command

@@ -1,5 +1,5 @@
 @php
-    /** @var \Chikaima\PressAi\Filament\Pages\BuildWithAi $this */
+    /** @var \Aioneris\PressAi\Filament\Pages\BuildWithAi $this */
     $summary = $this->summary();
     $latest = $this->latest();
     $running = $latest?->inProgress() ?? false;

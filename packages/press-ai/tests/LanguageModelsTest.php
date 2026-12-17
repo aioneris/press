@@ -1,12 +1,12 @@
 <?php
 
+use Aioneris\PressAi\LanguageModels\AnthropicLanguageModel;
+use Aioneris\PressAi\LanguageModels\JsonRequest;
+use Aioneris\PressAi\LanguageModels\LanguageModel;
+use Aioneris\PressAi\LanguageModels\LanguageModelException;
+use Aioneris\PressAi\LanguageModels\LanguageModelManager;
+use Aioneris\PressAi\LanguageModels\OpenAiLanguageModel;
 use Anthropic\Client as AnthropicClient;
-use Chikaima\PressAi\LanguageModels\AnthropicLanguageModel;
-use Chikaima\PressAi\LanguageModels\JsonRequest;
-use Chikaima\PressAi\LanguageModels\LanguageModel;
-use Chikaima\PressAi\LanguageModels\LanguageModelException;
-use Chikaima\PressAi\LanguageModels\LanguageModelManager;
-use Chikaima\PressAi\LanguageModels\OpenAiLanguageModel;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;

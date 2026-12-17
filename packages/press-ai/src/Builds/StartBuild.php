@@ -1,16 +1,16 @@
 <?php
 
-namespace Chikaima\PressAi\Builds;
+namespace Aioneris\PressAi\Builds;
 
+use Aioneris\PressAi\Jobs\GenerateSite;
+use Aioneris\PressAi\Models\Generation;
+use Aioneris\PressAi\Pictures\Pictures;
+use Aioneris\PressAi\PressAiServiceProvider;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Design\DesignPreview;
 use App\Support\Features;
-use Chikaima\PressAi\Jobs\GenerateSite;
-use Chikaima\PressAi\Models\Generation;
-use Chikaima\PressAi\Pictures\Pictures;
-use Chikaima\PressAi\PressAiServiceProvider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;

@@ -1,12 +1,12 @@
 <?php
 
-namespace Chikaima\PressAi\Tests\Support;
+namespace Aioneris\PressAi\Tests\Support;
 
-use Chikaima\PressAi\LanguageModels\JsonRequest;
-use Chikaima\PressAi\LanguageModels\JsonResult;
-use Chikaima\PressAi\LanguageModels\LanguageModel;
-use Chikaima\PressAi\LanguageModels\LanguageModelException;
-use Chikaima\PressAi\LanguageModels\LanguageModelManager;
+use Aioneris\PressAi\LanguageModels\JsonRequest;
+use Aioneris\PressAi\LanguageModels\JsonResult;
+use Aioneris\PressAi\LanguageModels\LanguageModel;
+use Aioneris\PressAi\LanguageModels\LanguageModelException;
+use Aioneris\PressAi\LanguageModels\LanguageModelManager;
 use RuntimeException;
 
 /**

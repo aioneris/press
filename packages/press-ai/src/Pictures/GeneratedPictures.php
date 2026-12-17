@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\Pictures;
+namespace Aioneris\PressAi\Pictures;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;

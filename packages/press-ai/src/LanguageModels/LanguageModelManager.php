@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\LanguageModels;
+namespace Aioneris\PressAi\LanguageModels;
 
 use Anthropic\Client as AnthropicClient;
 use GuzzleHttp\Client as GuzzleClient;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Chikaima\PressAi\SiteBuilder;
+namespace Aioneris\PressAi\SiteBuilder;
 
 use App\Blocks\BlockControls;
 use App\Blocks\BlockRegistry;

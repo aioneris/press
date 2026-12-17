@@ -1,5 +1,5 @@
 {
-    "name": "chikaima/press-ai",
+    "name": "aioneris/press-ai",
     "description": "Build a Press by C website with your own AI: Anthropic, OpenAI or a private, self-hosted model. Your key, your data.",
     "type": "library",
     "license": "MIT",
@@ -12,13 +12,13 @@
     },
     "autoload": {
         "psr-4": {
-            "Chikaima\\PressAi\\": "src/"
+            "Aioneris\\PressAi\\": "src/"
         }
     },
     "extra": {
         "laravel": {
             "providers": [
-                "Chikaima\\PressAi\\PressAiServiceProvider"
+                "Aioneris\\PressAi\\PressAiServiceProvider"
             ]
         }
     },
