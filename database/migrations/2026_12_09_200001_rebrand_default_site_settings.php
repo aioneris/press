@@ -16,7 +16,7 @@ return new class extends Migration
      */
     private const DEFAULTS = [
         'site.name' => ['Press by C', 'Press by C'],
-        'site.url' => ['saasphp.com', 'press.chikaima.com'],
+        'site.url' => ['saasphp.com', 'pressbyc.com'],
         'site.description' => [
             'Press by C is a powerful SaaS application framework.',
             'Press by C is a flexible website platform for businesses, portfolios, products and personal sites.',

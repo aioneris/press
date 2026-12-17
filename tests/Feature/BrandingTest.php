@@ -34,7 +34,7 @@ test('a site still on the Press by C defaults ends up as Press by C', function (
     brandingMigration('2026_12_09_200001_rebrand_default_site_settings')->up();
 
     expect(Setting::getValue('site.name'))->toBe('Press by C')
-        ->and(Setting::getValue('site.url'))->toBe('press.chikaima.com');
+        ->and(Setting::getValue('site.url'))->toBe('pressbyc.com');
 
     brandingMigration('2026_12_14_000001_move_defaults_to_pressbyc_domain')->up();
 
@@ -51,7 +51,7 @@ test('the pressbyc.com move can be rolled back and keeps a changed site address'
 
     storeSiteSetting('site.url', 'pressbyc.com');
     $migration->down();
-    expect(Setting::getValue('site.url'))->toBe('press.chikaima.com');
+    expect(Setting::getValue('site.url'))->toBe('pressbyc.com');
 
     storeSiteSetting('site.url', 'studio.example.com');
     $migration->up();

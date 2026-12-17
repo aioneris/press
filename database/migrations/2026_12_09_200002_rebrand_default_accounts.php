@@ -18,9 +18,9 @@ return new class extends Migration
      * old email => new email
      */
     private const ACCOUNTS = [
-        'admin@saasphp.com' => 'demo@press.chikaima.com',
-        'user1@saasphp.com' => 'user1@press.chikaima.com',
-        'user2@saasphp.com' => 'user2@press.chikaima.com',
+        'admin@saasphp.com' => 'demo@pressbyc.com',
+        'user1@saasphp.com' => 'user1@pressbyc.com',
+        'user2@saasphp.com' => 'user2@pressbyc.com',
     ];
 
     private const DEFAULT_PASSWORD = 'password';

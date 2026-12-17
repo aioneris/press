@@ -5,22 +5,22 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Moves the starter defaults from press.chikaima.com to pressbyc.com: the
+ * Moves the starter defaults from pressbyc.com to pressbyc.com: the
  * site address, when it is still the untouched default, and the demo
  * sign-ins, when they still exist. Anything an administrator has changed is
  * left alone.
  */
 return new class extends Migration
 {
-    private const SITE_URL = ['press.chikaima.com', 'pressbyc.com'];
+    private const SITE_URL = ['pressbyc.com', 'pressbyc.com'];
 
     /**
      * old email => new email
      */
     private const ACCOUNTS = [
-        'demo@press.chikaima.com' => 'demo@pressbyc.com',
-        'user1@press.chikaima.com' => 'user1@pressbyc.com',
-        'user2@press.chikaima.com' => 'user2@pressbyc.com',
+        'demo@pressbyc.com' => 'demo@pressbyc.com',
+        'user1@pressbyc.com' => 'user1@pressbyc.com',
+        'user2@pressbyc.com' => 'user2@pressbyc.com',
     ];
 
     public function up(): void
