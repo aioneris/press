@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\URL;
  * @property MediaVisibility $visibility
  * @property string|null $checksum
  * @property int|null $uploaded_by
+ * @property bool $awaits_approval A member's file, private until an editor publishes what it belongs to.
  */
 class Media extends Model
 {
@@ -39,6 +40,7 @@ class Media extends Model
 
     protected $casts = [
         'visibility' => MediaVisibility::class,
+        'awaits_approval' => 'boolean',
         'size' => 'integer',
         'width' => 'integer',
         'height' => 'integer',

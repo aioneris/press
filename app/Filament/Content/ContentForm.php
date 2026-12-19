@@ -5,6 +5,7 @@ namespace App\Filament\Content;
 use App\Blocks\BlockControls;
 use App\Enums\ContentVisibility;
 use App\Enums\PageTemplate;
+use App\Models\AppRole;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Post;
@@ -12,6 +13,7 @@ use App\Models\SubscriptionPlan;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\VersionedModel;
+use App\Services\Content\ContentLinks;
 use App\Services\Content\ContentValidator;
 use App\Services\Website\SiteInfo;
 use App\Support\Features;
@@ -69,44 +71,8 @@ final class ContentForm
                     ])->columnSpan(['lg' => 2]),
 
                     Group::make([
-                        Section::make('Status')
-                            ->hiddenOn('create')
-                            ->schema([
-                                TextEntry::make('state_summary')
-                                    ->hiddenLabel()
-                                    ->state(fn (?VersionedModel $record) => $record ? self::status($record) : null)
-                                    ->html(),
-                            ]),
-                        Section::make('Visibility')->schema([
-                            Select::make('visibility')
-                                ->options([
-                                    ContentVisibility::Public->value => 'Public',
-                                    ContentVisibility::Unlisted->value => 'Unlisted (anyone with the link)',
-                                    ContentVisibility::Password->value => 'Password protected',
-                                    ContentVisibility::Private->value => 'Private (signed-in staff only)',
-                                    ContentVisibility::Members->value => 'Subscribers only',
-                                ])
-                                ->default(ContentVisibility::Public->value)
-                                ->selectablePlaceholder(false)
-                                ->required()
-                                ->live(),
-                            TextInput::make('password')
-                                ->password()
-                                ->revealable()
-                                ->minLength(8)
-                                ->maxLength(200)
-                                ->visible(fn (Get $get) => $get('visibility') === ContentVisibility::Password->value)
-                                ->helperText(fn (?VersionedModel $record) => $record ? 'Leave empty to keep the current password.' : null),
-                            Select::make('plan_ids')
-                                ->label('Plans that can open it')
-                                ->multiple()
-                                ->options(fn () => SubscriptionPlan::query()->ordered()->pluck('name', 'id')->all())
-                                ->visible(fn (Get $get) => config('billing.enabled') && in_array($get('visibility'), [ContentVisibility::Public->value, ContentVisibility::Unlisted->value, ContentVisibility::Members->value], true))
-                                ->placeholder(fn (Get $get) => $get('visibility') === ContentVisibility::Members->value ? 'Any plan' : 'Everyone')
-                                ->helperText(fn (Get $get) => $get('visibility') === ContentVisibility::Members->value
-                                    ? 'Empty: anyone with an active plan. Applies when you save.'
-                                    : 'Pick plans to lock it to their members. Applies when you save.'),
-                        ]),
+                        self::statusSection(),
+                        self::visibility(! $isPost),
                         ...($isPost ? self::postSettings() : self::pageSettings()),
                         Section::make('Featured image')->schema([
                             MediaPicker::make('featured_image_id', 'Image')->hiddenLabel(),
@@ -115,29 +81,95 @@ final class ContentForm
                     ])->columnSpan(['lg' => 1]),
                 ]),
 
-            Section::make('Search engines and sharing')
-                ->icon('heroicon-o-magnifying-glass')
-                ->collapsed()
-                ->columnSpanFull()
-                ->columns(2)
-                ->schema([
-                    TextEntry::make('seo_preview')
-                        ->label('Search result preview')
-                        ->columnSpanFull()
-                        ->state(fn (Get $get) => self::searchPreview($get, $isPost))
-                        ->html(),
-                    TextInput::make('seo.title')->label('Search title')->maxLength(120)->live(onBlur: true)
-                        ->helperText('Defaults to the title. Aim for under 60 characters.'),
-                    Textarea::make('seo.description')->label('Search description')->rows(2)->maxLength(320)->live(onBlur: true)
-                        ->helperText('Aim for 120 to 160 characters.'),
-                    TextInput::make('seo.og_title')->label('Social sharing title')->maxLength(120),
-                    Textarea::make('seo.og_description')->label('Social sharing description')->rows(2)->maxLength(320),
-                    MediaPicker::make('seo.og_image_id', 'Social sharing image')->helperText('Defaults to the featured image. 1200 × 630 works best.'),
-                    TextInput::make('seo.canonical_url')->label('Canonical URL')->url()->maxLength(2048)
-                        ->helperText('Only if this content first appeared elsewhere.'),
-                    Toggle::make('seo.noindex')->label('Hide from search engines'),
-                ]),
+            self::sharing($isPost ? '/blog/' : '/', $isPost),
         ];
+    }
+
+    /**
+     * Who can open it. Shared by every kind of versioned content.
+     */
+    public static function visibility(bool $isPage = false): Section
+    {
+        return Section::make('Visibility')->schema([
+            Select::make('visibility')
+                ->options(fn (Get $get) => [
+                    ContentVisibility::Public->value => 'Public',
+                    ContentVisibility::Unlisted->value => 'Unlisted (anyone with the link)',
+                    ContentVisibility::Password->value => 'Password protected',
+                    ContentVisibility::Private->value => 'Private (signed-in staff only)',
+                    ContentVisibility::Members->value => 'Subscribers only',
+                    ...($isPage && (Features::apps() || $get('visibility') === ContentVisibility::SignedIn->value) ? [ContentVisibility::SignedIn->value => 'App screen (people who are signed in)'] : []),
+                ])
+                ->default(ContentVisibility::Public->value)
+                ->selectablePlaceholder(false)
+                ->required()
+                ->live(),
+            ...($isPage ? [Select::make('app_roles')
+                ->label('Who it is for')
+                ->multiple()
+                ->options(fn () => AppRole::query()->orderBy('name')->pluck('name', 'key')->all())
+                ->placeholder('Anyone signed in')
+                ->visible(fn (Get $get) => $get('visibility') === ContentVisibility::SignedIn->value)
+                ->helperText('Others are asked to sign in, or told it is not for them. It appears in the account of everyone who can open it.')] : []),
+            TextInput::make('password')
+                ->password()
+                ->revealable()
+                ->minLength(8)
+                ->maxLength(200)
+                ->visible(fn (Get $get) => $get('visibility') === ContentVisibility::Password->value)
+                ->helperText(fn (?VersionedModel $record) => $record ? 'Leave empty to keep the current password.' : null),
+            Select::make('plan_ids')
+                ->label('Plans that can open it')
+                ->multiple()
+                ->disabled(fn (?VersionedModel $record) => ! ContentEditor::canChangeLiveSettings($record))
+                ->options(fn () => SubscriptionPlan::query()->ordered()->pluck('name', 'id')->all())
+                ->visible(fn (Get $get) => config('billing.enabled') && in_array($get('visibility'), [ContentVisibility::Public->value, ContentVisibility::Unlisted->value, ContentVisibility::Members->value], true))
+                ->placeholder(fn (Get $get) => $get('visibility') === ContentVisibility::Members->value ? 'Any plan' : 'Everyone')
+                ->helperText(fn (Get $get) => $get('visibility') === ContentVisibility::Members->value
+                    ? 'Empty: anyone with an active plan. Applies when you save.'
+                    : 'Pick plans to lock it to their members. Applies when you save.'),
+        ]);
+    }
+
+    public static function statusSection(): Section
+    {
+        return Section::make('Status')
+            ->hiddenOn('create')
+            ->schema([
+                TextEntry::make('state_summary')
+                    ->hiddenLabel()
+                    ->state(fn (?VersionedModel $record) => $record ? self::status($record) : null)
+                    ->html(),
+            ]);
+    }
+
+    /**
+     * @param  string  $prefix  The address before the slug, such as "/blog/".
+     */
+    public static function sharing(string $prefix, bool $hasExcerpt): Section
+    {
+        return Section::make('Search engines and sharing')
+            ->icon('heroicon-o-magnifying-glass')
+            ->collapsed()
+            ->columnSpanFull()
+            ->columns(2)
+            ->schema([
+                TextEntry::make('seo_preview')
+                    ->label('Search result preview')
+                    ->columnSpanFull()
+                    ->state(fn (Get $get) => self::searchPreview($get, $prefix, $hasExcerpt))
+                    ->html(),
+                TextInput::make('seo.title')->label('Search title')->maxLength(120)->live(onBlur: true)
+                    ->helperText('Defaults to the title. Aim for under 60 characters.'),
+                Textarea::make('seo.description')->label('Search description')->rows(2)->maxLength(320)->live(onBlur: true)
+                    ->helperText('Aim for 120 to 160 characters.'),
+                TextInput::make('seo.og_title')->label('Social sharing title')->maxLength(120),
+                Textarea::make('seo.og_description')->label('Social sharing description')->rows(2)->maxLength(320),
+                MediaPicker::make('seo.og_image_id', 'Social sharing image')->helperText('Defaults to the featured image. 1200 × 630 works best.'),
+                TextInput::make('seo.canonical_url')->label('Canonical URL')->url()->maxLength(2048)
+                    ->helperText('Only if this content first appeared elsewhere.'),
+                Toggle::make('seo.noindex')->label('Hide from search engines'),
+            ]);
     }
 
     /**
@@ -224,6 +256,7 @@ final class ContentForm
                 Toggle::make('toc_enabled')->label('Show a table of contents'),
                 Toggle::make('comments_enabled')
                     ->label('Allow comments')
+                    ->disabled(fn (?VersionedModel $record) => ! ContentEditor::canChangeLiveSettings($record))
                     ->default(true)
                     ->helperText(fn () => Features::enabled(Features::COMMENTS)
                         ? 'Changes straight away, without publishing.'
@@ -238,8 +271,10 @@ final class ContentForm
         $lines = ['<strong>'.e(Str::headline($state->value)).'</strong>'];
 
         if ($record->isLive()) {
-            $url = $record instanceof Post ? route('blog.show', ['slug' => $record->published_slug]) : url('/'.$record->published_slug);
-            $lines[] = 'Live at <a href="'.e($url).'" target="_blank" rel="noopener" class="underline">'.e($url).'</a>';
+            $url = ContentLinks::live($record);
+            $lines[] = $url === null
+                ? 'Shown in lists. This collection has no pages of its own.'
+                : 'Live at <a href="'.e($url).'" target="_blank" rel="noopener" class="underline">'.e($url).'</a>';
 
             if ($record->hasUnpublishedChanges()) {
                 $lines[] = 'The saved draft has changes that are not live yet.';
@@ -253,12 +288,12 @@ final class ContentForm
         return new HtmlString(implode('<br>', $lines));
     }
 
-    private static function searchPreview(Get $get, bool $isPost): HtmlString
+    private static function searchPreview(Get $get, string $prefix, bool $hasExcerpt): HtmlString
     {
         $site = app(SiteInfo::class)->name();
         $title = $get('seo.title') ?: ($get('title') ? $get('title').' – '.$site : $site);
-        $description = $get('seo.description') ?: ($isPost ? $get('excerpt') : null) ?: app(SiteInfo::class)->description();
-        $url = url(($isPost ? '/blog/' : '/').($get('slug') ?: ''));
+        $description = $get('seo.description') ?: ($hasExcerpt ? $get('excerpt') : null) ?: app(SiteInfo::class)->description();
+        $url = url($prefix.($get('slug') ?: ''));
 
         return new HtmlString(
             '<div style="max-width:600px;font-family:arial,sans-serif">'

@@ -9,7 +9,9 @@ use Illuminate\Support\Number;
 /**
  * Batch-loads media for public rendering. Only public files are ever
  * returned: private files never get a URL on a public page, even when a
- * block still references one.
+ * block still references one. The one exception is a member's file that
+ * waits for approval: previews and the member's own screens show it through
+ * a short-lived signed link.
  */
 class PublicMedia
 {
@@ -35,7 +37,7 @@ class PublicMedia
 
         $found = Media::query()
             ->whereIn('id', array_values($missing))
-            ->where('visibility', MediaVisibility::Public->value)
+            ->where(fn ($query) => $query->where('visibility', MediaVisibility::Public->value)->orWhere('awaits_approval', true))
             ->get()
             ->keyBy('id');
 
@@ -47,11 +49,12 @@ class PublicMedia
     /**
      * Public image contract, or null when the image is missing or private.
      *
+     * @param  bool  $waiting  Also one that waits for approval: the viewer may see the draft it is in.
      * @return array{id: int, url: string, alt: string, width: int|null, height: int|null}|null
      */
-    public function image(mixed $id, ?string $alt = null): ?array
+    public function image(mixed $id, ?string $alt = null, bool $waiting = false): ?array
     {
-        $media = $this->find($id);
+        $media = $this->find($id, $waiting);
 
         if (! $media || ! $media->isImage()) {
             return null;
@@ -70,11 +73,12 @@ class PublicMedia
      * Public download contract for any public file, or null when it is
      * missing or private.
      *
+     * @param  bool  $waiting  As for image().
      * @return array{id: int, url: string, name: string, extension: string, size: string, is_image: bool}|null
      */
-    public function file(mixed $id, ?string $label = null): ?array
+    public function file(mixed $id, ?string $label = null, bool $waiting = false): ?array
     {
-        $media = $this->find($id);
+        $media = $this->find($id, $waiting);
 
         if (! $media) {
             return null;
@@ -90,7 +94,7 @@ class PublicMedia
         ];
     }
 
-    private function find(mixed $id): ?Media
+    private function find(mixed $id, bool $waiting): ?Media
     {
         if (! is_int($id)) {
             return null;
@@ -98,6 +102,8 @@ class PublicMedia
 
         $this->load([$id]);
 
-        return $this->loaded[$id] ?? null;
+        $media = $this->loaded[$id] ?? null;
+
+        return $media?->awaits_approval && ! $waiting && request()->attributes->get(BlockPresenter::PREVIEW) !== true ? null : $media;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Extensions\AdminPanelExtensions;
 use App\Filament\Pages\Auth\EditProfile;
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\SiteSettings;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\RedirectToSetup;
@@ -70,8 +71,10 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
-            ->profile(EditProfile::class)
+            ->login(Login::class)
+            ->profile(EditProfile::class, isSimple: false)
+            // The logo opens the website's homepage, as it does everywhere else.
+            ->homeUrl(fn () => url('/'))
             ->brandName(fn () => $this->name())
             ->brandLogo(fn () => view('filament.brand', ['name' => $this->name()]))
             ->brandLogoHeight('2rem')
@@ -88,6 +91,8 @@ class AdminPanelProvider extends PanelProvider
             // then opens as a flyout (see the sidebar group view override).
             ->navigationGroups([
                 NavigationGroup::make('Website')->icon(Heroicon::OutlinedGlobeAlt),
+                NavigationGroup::make('Collections')->icon(Heroicon::OutlinedRectangleStack),
+                NavigationGroup::make('App')->icon(Heroicon::OutlinedInboxStack),
                 NavigationGroup::make('Components')->icon(Heroicon::OutlinedSquares2x2),
                 NavigationGroup::make('Administrative')->icon(Heroicon::OutlinedBriefcase),
                 NavigationGroup::make(__('message.system_group'))->icon(Heroicon::OutlinedCog6Tooth),

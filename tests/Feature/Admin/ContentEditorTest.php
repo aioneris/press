@@ -202,3 +202,18 @@ test('posts are created with taxonomy and the featured flag', function () {
 
     expect($post->fresh()->is_featured)->toBeTrue();
 });
+
+test('changing comments on a live post needs the permission to publish', function () {
+    $author = cmsUser('author');
+    $post = publishContent(Post::class, postInput(['author_id' => $author->id]));
+    $post->forceFill(['author_id' => $author->id, 'comments_enabled' => true])->saveQuietly();
+    $save = fn () => Livewire::test(EditPost::class, ['record' => $post->getRouteKey()])->set('data.comments_enabled', false)->call('save')->assertHasNoFormErrors();
+
+    $this->actingAs($author);
+    $save()->assertFormFieldIsDisabled('comments_enabled');
+    expect($post->fresh()->comments_enabled)->toBeTrue();
+
+    $this->actingAs($this->editor);
+    $save();
+    expect($post->fresh()->comments_enabled)->toBeFalse();
+});

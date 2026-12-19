@@ -558,6 +558,24 @@
     @apply pb-6;
 }
 
+/* Fields scroll under a footer that stays in place, so it cannot be see-through. */
+.fi-modal-has-sticky-footer > .fi-modal-window-ctn > .fi-modal-window > .fi-modal-footer {
+    @apply mt-0 bg-slate-50 py-4 dark:bg-slate-900;
+}
+
+/* A long list of choices scrolls in its own box instead of stretching the form. */
+.cp-scroll-list {
+    @apply max-h-64 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 p-3 dark:border-white/10;
+
+    & .fi-fo-checkbox-list-option-text {
+        @apply min-w-0 leading-5;
+    }
+
+    & .fi-fo-checkbox-list-option-description {
+        @apply truncate text-xs;
+    }
+}
+
 /* Tighter forms: less space between fields inside sections. */
 .fi-section-content > .fi-sc.fi-sc-has-gap {
     @apply gap-4;

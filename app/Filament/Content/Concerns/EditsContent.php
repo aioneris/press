@@ -54,8 +54,10 @@ trait EditsContent
                 throw $editor->formException($e);
             }
 
-            $editor->syncPlans($record, $data);
-            $editor->syncComments($record, $data);
+            if (ContentEditor::canChangeLiveSettings($record)) {
+                $editor->syncPlans($record, $data);
+                $editor->syncComments($record, $data);
+            }
         });
 
         return $this->refreshContent();
@@ -87,6 +89,11 @@ trait EditsContent
                 $this->trashAction(),
             ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
         ];
+    }
+
+    public function getListUrl(): string
+    {
+        return static::getResource()::getUrl('index');
     }
 
     private function previewAction(): Action
@@ -220,9 +227,16 @@ trait EditsContent
             ->requiresConfirmation()
             ->modalDescription('It is taken offline. You can restore it from the trash filter.')
             ->action(function (): void {
-                app(ContentPublisher::class)->trash($this->actor(), $this->versioned());
+                try {
+                    app(ContentPublisher::class)->trash($this->actor(), $this->versioned());
+                } catch (ValidationException $e) {
+                    Notification::make()->title('It was not moved to the trash')->body($e->validator->errors()->first())->danger()->persistent()->send();
+
+                    return;
+                }
+
                 Notification::make()->title('Moved to trash')->success()->send();
-                $this->redirect(static::getResource()::getUrl('index'));
+                $this->redirect($this->getListUrl());
             });
     }
 

@@ -37,7 +37,8 @@ test('the media library lists uploads', function () {
 
     $this->get(MediaResource::getUrl('index'))->assertOk();
 
-    Livewire::test(ManageMedia::class)->assertCanSeeTableRecords([$media]);
+    // The picture itself, at a full address: the table shows nothing for "/storage/...".
+    Livewire::test(ManageMedia::class)->assertCanSeeTableRecords([$media])->assertSeeHtml('src="'.url($media->url()).'"');
 });
 
 test('files are uploaded through the uploader and bad files are reported', function () {

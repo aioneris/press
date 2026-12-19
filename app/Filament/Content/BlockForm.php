@@ -12,7 +12,9 @@ use App\Filament\Resources\FormResource;
 use App\Filament\Resources\ReusableSectionResource;
 use App\Models\Form;
 use App\Models\ReusableSection;
+use App\Services\Apps\BlockAudience;
 use App\Services\Content\ReusableSections;
+use App\Support\Features;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Builder;
 use Filament\Forms\Components\Builder\Block;
@@ -299,7 +301,7 @@ final class BlockForm
             }
         }
 
-        foreach (['media_id', 'image_id', 'columns', 'category_id', 'count', 'depth'] as $integer) {
+        foreach (['media_id', 'image_id', 'columns', 'category_id', 'count', 'depth', 'steps'] as $integer) {
             if (isset($data[$integer]) && is_numeric($data[$integer])) {
                 $data[$integer] = (int) $data[$integer];
             }
@@ -308,6 +310,12 @@ final class BlockForm
         foreach (['post_ids', 'plan_ids'] as $ids) {
             if (isset($data[$ids]) && is_array($data[$ids])) {
                 $data[$ids] = array_values(array_map(fn ($id) => is_numeric($id) ? (int) $id : $id, $data[$ids]));
+            }
+        }
+
+        foreach (['field_keys', 'filter_keys'] as $keys) {
+            if (array_key_exists($keys, $data)) {
+                $data[$keys] = array_values((array) $data[$keys]);
             }
         }
 
@@ -369,6 +377,13 @@ final class BlockForm
             ->columns(3)
             ->schema([
                 ...$fields,
+                // Kept in sight while it is set, so nobody wonders why a block is missing.
+                Select::make('settings.'.BlockControls::AUDIENCE)
+                    ->label('Who sees it')
+                    ->options(fn () => BlockAudience::options())
+                    ->placeholder('Everyone')
+                    ->visible(fn (Get $get) => Features::apps() || filled($get('settings.'.BlockControls::AUDIENCE)))
+                    ->helperText('Others never receive it.'),
                 ...($identity === [] ? [] : [Grid::make(2)->columnSpanFull()->schema($identity)]),
             ]);
     }

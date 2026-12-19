@@ -2,12 +2,15 @@
 
 namespace App\Filament\Content;
 
+use App\Enums\ContentVisibility;
+use App\Models\Entry;
 use App\Models\Post;
 use App\Models\SubscriptionPlan;
 use App\Models\VersionedModel;
 use App\Services\Content\ContentDraftService;
 use App\Services\Search\SearchIndex;
 use App\Services\Website\PublicCache;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -39,6 +42,10 @@ final class ContentEditor
 
         if ($content instanceof Post) {
             $input['comments_enabled'] = $content->comments_enabled;
+        }
+
+        if ($content instanceof Entry) {
+            $input['values'] = app(EntryForm::class)->toForm($content->collection, (array) ($input['values'] ?? []));
         }
 
         return $input;
@@ -74,6 +81,16 @@ final class ContentEditor
             'css_class' => filled($data['css_class'] ?? null) ? (string) $data['css_class'] : null,
         ];
 
+        if ($class === Entry::class) {
+            unset($input['blocks']);
+
+            return $input + [
+                'collection_id' => $int($data['collection_id'] ?? null),
+                'excerpt' => $data['excerpt'] ?? null ?: null,
+                'values' => app(EntryForm::class)->toInput($int($data['collection_id'] ?? null), (array) ($data['values'] ?? [])),
+            ];
+        }
+
         if ($class === Post::class) {
             return $input + [
                 'excerpt' => $data['excerpt'] ?? null ?: null,
@@ -89,7 +106,19 @@ final class ContentEditor
             'template' => (string) ($data['template'] ?? 'default'),
             'show_header' => (bool) ($data['show_header'] ?? true),
             'show_footer' => (bool) ($data['show_footer'] ?? true),
+            'app_roles' => ($data['visibility'] ?? null) === ContentVisibility::SignedIn->value ? array_values((array) ($data['app_roles'] ?? [])) : [],
         ];
+    }
+
+    /**
+     * Plans and comments apply without publishing, so once content is live or
+     * scheduled they need the permission to publish it.
+     */
+    public static function canChangeLiveSettings(?VersionedModel $content): bool
+    {
+        return $content === null
+            || (! $content->isLive() && $content->scheduled_version_id === null)
+            || (bool) Auth::user()?->can('publish', $content);
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Services\Audit\AuditLogger;
 use finfo;
 use GdImage;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -42,11 +43,109 @@ class MediaUploader
     ): Media {
         Gate::forUser($actor)->authorize('create', Media::class);
 
+        return $this->save($actor, $file, $visibility, $altText, $caption, $directory);
+    }
+
+    /**
+     * A picture or file a member adds to an entry they submit. The caller
+     * has checked that the member may; the contents are checked the same.
+     * The file stays private until an editor publishes the entry (release()).
+     */
+    public function uploadFromMember(User $member, UploadedFile $file): Media
+    {
+        $media = $this->save($member, $file, MediaVisibility::Private, null, null, null);
+        $media->forceFill(['awaits_approval' => true])->save();
+
+        return $media;
+    }
+
+    /**
+     * Make members' files public, now that a version using them goes live.
+     * Runs in the publisher's transaction: when a file cannot be copied,
+     * nothing is published. The private copies go once that is certain.
+     *
+     * @param  list<int>  $ids
+     *
+     * @throws ValidationException
+     */
+    public function release(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        $public = (string) config('cms.media.public_disk');
+
+        foreach (Media::query()->whereKey($ids)->where('awaits_approval', true)->lockForUpdate()->get() as $media) {
+            $from = $media->disk;
+            $contents = Storage::disk($from)->get($media->path);
+
+            if ($contents === null) {
+                $this->fail("The file “{$media->filename}” could not be read. Choose it again.");
+            }
+
+            if ($from !== $public) {
+                DB::afterCommit(fn () => Storage::disk($from)->delete($media->path));
+                DB::afterRollBack(fn () => Storage::disk($public)->delete($media->path));
+            }
+
+            $this->store($public, $media->path, $contents, MediaVisibility::Public);
+            $media->forceFill(['disk' => $public, 'visibility' => MediaVisibility::Public, 'awaits_approval' => false])->save();
+        }
+    }
+
+    private function save(User $actor, UploadedFile $file, MediaVisibility $visibility, ?string $altText, ?string $caption, ?string $directory): Media
+    {
         // Only the app chooses a folder (sample content goes to demo/...); uploads use media/YYYY/MM.
         if ($directory !== null && preg_match('#^[a-z0-9-]+(/[a-z0-9-]+)*$#', $directory) !== 1) {
             throw new InvalidArgumentException("Invalid media directory [{$directory}].");
         }
 
+        ['contents' => $contents, 'mime' => $mime, 'extension' => $extension, 'width' => $width, 'height' => $height] = $checked = $this->check($file);
+
+        $disk = $visibility === MediaVisibility::Public
+            ? config('cms.media.public_disk')
+            : config('cms.media.private_disk');
+
+        $path = sprintf(
+            '%s/%s.%s',
+            $directory ?? config('cms.media.directory', 'media').'/'.now()->format('Y/m'),
+            Str::lower((string) Str::ulid()),
+            $extension,
+        );
+
+        $this->store($disk, $path, $contents, $visibility);
+
+        $media = new Media(['alt_text' => $altText, 'caption' => $caption]);
+        $media->forceFill([
+            'disk' => $disk,
+            'path' => $path,
+            'filename' => $checked['filename'],
+            'mime_type' => $mime,
+            'extension' => $extension,
+            'size' => strlen($contents),
+            'width' => $width,
+            'height' => $height,
+            'visibility' => $visibility,
+            'checksum' => hash('sha256', $contents),
+            'uploaded_by' => $actor->getKey(),
+        ])->save();
+
+        $this->audit->record('media.uploaded', $actor, $media, ['filename' => $media->filename]);
+
+        return $media;
+    }
+
+    /**
+     * What an upload really is, from its contents: cleaned pictures, the
+     * detected type and a safe name. Nothing is stored.
+     *
+     * @return array{contents: string, mime: string, extension: string, filename: string, width: int|null, height: int|null}
+     *
+     * @throws ValidationException
+     */
+    public function check(UploadedFile $file): array
+    {
         if (! $file->isValid()) {
             $this->fail('The upload did not complete.');
         }
@@ -66,37 +165,7 @@ class MediaUploader
             ? $this->processImage($file->getRealPath(), $mime)
             : [$this->processDocument($file->getRealPath(), $mime), null, null];
 
-        $disk = $visibility === MediaVisibility::Public
-            ? config('cms.media.public_disk')
-            : config('cms.media.private_disk');
-
-        $path = sprintf(
-            '%s/%s.%s',
-            $directory ?? config('cms.media.directory', 'media').'/'.now()->format('Y/m'),
-            Str::lower((string) Str::ulid()),
-            $extension,
-        );
-
-        $this->store($disk, $path, $contents, $visibility);
-
-        $media = new Media(['alt_text' => $altText, 'caption' => $caption]);
-        $media->forceFill([
-            'disk' => $disk,
-            'path' => $path,
-            'filename' => $this->safeFilename($file->getClientOriginalName(), $extension),
-            'mime_type' => $mime,
-            'extension' => $extension,
-            'size' => strlen($contents),
-            'width' => $width,
-            'height' => $height,
-            'visibility' => $visibility,
-            'checksum' => hash('sha256', $contents),
-            'uploaded_by' => $actor->getKey(),
-        ])->save();
-
-        $this->audit->record('media.uploaded', $actor, $media, ['filename' => $media->filename]);
-
-        return $media;
+        return ['contents' => $contents, 'mime' => $mime, 'extension' => $extension, 'filename' => $this->safeFilename($file->getClientOriginalName(), $extension), 'width' => $width, 'height' => $height];
     }
 
     /**

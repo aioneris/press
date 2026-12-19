@@ -49,7 +49,8 @@ class MediaResource extends Resource
             ->columns([
                 ImageColumn::make('preview')
                     ->label('')
-                    ->state(fn (Media $record) => $record->isImage() ? $record->url() : null)
+                    // A full address: the column takes "/storage/..." for a file name and shows nothing.
+                    ->state(fn (Media $record) => $record->isImage() && $record->url() !== '' ? url($record->url()) : null)
                     ->square()
                     ->size(56),
                 TextColumn::make('filename')->searchable()->weight('medium')
@@ -58,7 +59,7 @@ class MediaResource extends Resource
                     ->copyableState(fn (Media $record) => url($record->url()))
                     ->copyMessage('Link copied')
                     ->tooltip(fn (Media $record) => $record->visibility === MediaVisibility::Public ? 'Click to copy the link' : null),
-                TextColumn::make('visibility')->badge()->formatStateUsing(fn (MediaVisibility $state) => ucfirst($state->value))
+                TextColumn::make('visibility')->badge()->formatStateUsing(fn (MediaVisibility $state, Media $record) => $record->awaits_approval ? 'Waiting for approval' : ucfirst($state->value))
                     ->color(fn (MediaVisibility $state) => $state === MediaVisibility::Public ? 'success' : 'warning'),
                 TextColumn::make('dimensions')->state(fn (Media $record) => $record->width ? "{$record->width} × {$record->height}" : '—'),
                 TextColumn::make('size')->formatStateUsing(fn (int $state) => Number::fileSize($state))->sortable(),

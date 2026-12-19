@@ -3,11 +3,12 @@
 namespace App\Filament\Content;
 
 use App\Enums\ContentState;
-use App\Filament\Resources\PageResource;
-use App\Filament\Resources\PostResource;
+use App\Filament\Pages\ImportExport;
+use App\Models\ContentCollection;
 use App\Models\Post;
 use App\Models\User;
 use App\Models\VersionedModel;
+use App\Services\Content\ContentLinks;
 use App\Services\Content\ContentPublisher;
 use Closure;
 use Filament\Actions\Action;
@@ -27,22 +28,26 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * List screen shared by pages and posts.
+ * List screen shared by pages, posts and collection entries.
  */
 final class ContentTable
 {
-    public static function configure(Table $table, bool $isPost): Table
+    public static function configure(Table $table, bool $isPost, ?ContentCollection $collection = null): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with($isPost ? ['author', 'categories'] : []))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(match (true) {
+                $isPost => ['author', 'categories'],
+                $collection !== null => ['collection'],
+                default => [],
+            }))
             ->defaultSort('updated_at', 'desc')
             ->columns([
                 TextColumn::make('draft_title')
                     ->label('Title')
-                    ->searchable()
+                    ->searchable(['draft_title', 'draft_slug', 'published_slug'])
                     ->sortable()
                     ->weight('medium')
-                    ->description(fn (VersionedModel $record) => ($isPost ? '/blog/' : '/').($record->published_slug ?? $record->draft_slug)),
+                    ->description(fn (VersionedModel $record) => ContentLinks::path($record, $record->published_slug ?? $record->draft_slug)),
                 TextColumn::make('state')
                     ->label('Status')
                     ->badge()
@@ -90,7 +95,7 @@ final class ContentTable
             // Clicking a row edits it; "View" opens the live page in a new tab.
             ->recordUrl(fn (VersionedModel $record) => $record->trashed() || Gate::denies('update', $record)
                 ? null
-                : ($isPost ? PostResource::getUrl('edit', ['record' => $record]) : PageResource::getUrl('edit', ['record' => $record])))
+                : ContentLinks::edit($record))
             ->recordActions([
                 EditAction::make()->hidden(fn (VersionedModel $record) => $record->trashed()),
                 // Not named "view": Filament would open it when a row is clicked.
@@ -98,8 +103,8 @@ final class ContentTable
                     ->label('View')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('gray')
-                    ->visible(fn (VersionedModel $record) => $record->isLive())
-                    ->url(fn (VersionedModel $record) => $record instanceof Post ? route('blog.show', ['slug' => $record->published_slug]) : url('/'.$record->published_slug))
+                    ->visible(fn (VersionedModel $record) => ContentLinks::live($record) !== null)
+                    ->url(fn (VersionedModel $record) => ContentLinks::live($record))
                     ->openUrlInNewTab(),
                 Action::make('restore')
                     ->label('Restore')
@@ -109,6 +114,21 @@ final class ContentTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('export')
+                        ->label('Export')
+                        ->icon('heroicon-o-archive-box-arrow-down')
+                        ->color('gray')
+                        ->visible(fn () => ImportExport::canAccess() && $collection === null)
+                        ->requiresConfirmation()
+                        ->modalHeading('Export the selected items?')
+                        ->modalDescription('Makes a file of them, with the pictures they use, to import on another copy of this website.')
+                        ->modalSubmitActionLabel('Create export')
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (Collection $records): void {
+                            [$posts, $pages] = $records->partition(fn (VersionedModel $record) => $record instanceof Post);
+
+                            ImportExport::start(true, ['pages' => $pages->pluck('id')->values()->all(), 'posts' => $posts->pluck('id')->values()->all()]);
+                        }),
                     self::bulk('publish', 'Publish', 'heroicon-o-rocket-launch', 'success', 'publish', 'published',
                         fn (ContentPublisher $p, User $u, VersionedModel $c) => $c->trashed() || $c->isArchived() ? false : $p->publish($u, $c)),
                     self::bulk('unpublish', 'Unpublish', 'heroicon-o-eye-slash', 'gray', 'publish', 'taken offline',
