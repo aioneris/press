@@ -35,6 +35,11 @@ class PlanPolicy
         return $user->isSuperAdmin();
     }
 
+    public function deleteAny(User $user): bool
+    {
+        return $user->isSuperAdmin();
+    }
+
     public function managePlans(User $user): bool
     {
         return $user->isSuperAdmin();

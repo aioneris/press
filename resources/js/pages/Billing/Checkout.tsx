@@ -33,7 +33,7 @@ interface Props {
     currency: string;
     gateways: { key: GatewayKey; label: string }[];
     publishableKey: string | null;
-    renewing: { id: number; plan: string | null; ends_at: string } | null;
+    renewing: { id: number; plan: string | null; ends_at: string; changes_plan: boolean } | null;
     eachPeriod: boolean;
 }
 
@@ -302,13 +302,21 @@ export default function CheckoutPage({ plan, price, interval, currency, gateways
                 <div className="space-y-6 lg:col-span-3">
                     <div>
                         <h1 className="font-site-heading text-2xl font-bold tracking-tight">
-                            {isFree ? 'Start your free plan' : renewing ? 'Renew your subscription' : 'Complete your subscription'}
+                            {isFree
+                                ? 'Start your free plan'
+                                : renewing
+                                  ? renewing.changes_plan
+                                      ? 'Change your plan'
+                                      : 'Renew your subscription'
+                                  : 'Complete your subscription'}
                         </h1>
                         <p className="text-muted-foreground mt-1 text-sm">
                             {isFree
                                 ? 'No payment details needed.'
                                 : renewing
-                                  ? `Pay for the next ${per}. It starts when your current period ends on ${new Date(renewing.ends_at).toLocaleDateString()}.`
+                                  ? renewing.changes_plan
+                                      ? `This plan starts as soon as you pay. The time left on ${renewing.plan ?? 'your current plan'} is turned into extra days at this plan's price.`
+                                      : `Pay for the next ${per}. It starts when your current period ends on ${new Date(renewing.ends_at).toLocaleDateString()}.`
                                   : 'Payments are processed securely. We never see or store your card number.'}
                         </p>
                     </div>

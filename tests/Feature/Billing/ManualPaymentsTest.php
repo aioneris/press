@@ -187,7 +187,7 @@ test('a rejected payment tells the member why', function () {
     Notification::assertSentTo($this->member, BillingNotice::class, fn (BillingNotice $notice) => in_array('Reason: No transfer with this reference arrived.', $notice->lines, true));
 });
 
-test('a renewal adds a period after the current one and can change the plan', function () {
+test('a renewal of the same plan adds a period after the current one', function () {
     enableManualPayments();
     $subscription = app(ManualPayments::class)->confirm($this->superAdmin, requestPayment());
     $end = $subscription->current_period_end->copy();
@@ -199,6 +199,34 @@ test('a renewal adds a period after the current one and can change the plan', fu
         ->and($renewed->interval)->toBe('annually')
         ->and($renewed->current_period_start->equalTo($end))->toBeTrue()
         ->and($renewed->current_period_end->isSameDay($end->copy()->addYear()))->toBeTrue();
+});
+
+test('another plan starts now, and the time left is worth only what was paid for it', function () {
+    enableManualPayments();
+    $this->freezeSecond();
+    $payments = app(ManualPayments::class);
+    // A year at 5,000,000, then a month of a plan twelve times the price.
+    $subscription = $payments->confirm($this->superAdmin, requestPayment('bank', null, $this->yearly));
+    $dear = PlanPrice::factory()->create(['plan_id' => SubscriptionPlan::factory()->create(['is_active' => true])->id, 'interval' => 'monthly', 'amount' => 5000000, 'trial_days' => 0, 'is_active' => true]);
+
+    $changed = $payments->confirm($this->superAdmin, requestPayment('bank', $subscription, $dear));
+
+    // The year bought for 5,000,000 is worth one month of it: two months, not thirteen.
+    expect($changed->plan_id)->toBe($dear->plan_id)
+        ->and($changed->current_period_start->equalTo(now()))->toBeTrue()
+        ->and(now()->diffInDays($changed->current_period_end))->toBeGreaterThan(57)->toBeLessThan(63);
+});
+
+test('a page opened before the payment was confirmed cannot cancel or reject it', function () {
+    enableManualPayments();
+    $payment = requestPayment();
+    $stale = BillingPayment::query()->findOrFail($payment->id);
+    app(ManualPayments::class)->confirm($this->superAdmin, $payment);
+
+    expect(fn () => app(ManualPayments::class)->cancel($this->member, $stale))->toThrow(InvalidArgumentException::class);
+    $stale->status = BillingPayment::AWAITING;
+    expect(fn () => app(ManualPayments::class)->reject($this->superAdmin, $stale, 'No'))->toThrow(InvalidArgumentException::class)
+        ->and($payment->fresh()->status)->toBe(BillingPayment::CONFIRMED);
 });
 
 test('a member with a current paid plan renews it instead of buying another', function () {
@@ -249,7 +277,8 @@ test('paying each period sends paystack a one-off charge and starts a prepaid pl
         'currency' => 'NGN',
         'paid_at' => now()->toIso8601String(),
         'customer' => ['id' => 5, 'customer_code' => 'CUS_x'],
-        'metadata' => ['user_id' => $this->member->id, 'plan_id' => $this->plan->id, 'price_id' => $this->price->id, 'interval' => 'monthly', 'once' => true],
+        'metadata' => ['user_id' => $this->member->id, 'plan_id' => $this->plan->id, 'price_id' => $this->price->id, 'interval' => 'monthly', 'once' => true,
+            'signature' => paystackSignature('cps_once_1', ['user_id' => $this->member->id, 'price_id' => $this->price->id, 'once' => true])],
     ]])]);
 
     $this->get(route('billing.paystack.callback', ['reference' => 'cps_once_1']))->assertRedirect();

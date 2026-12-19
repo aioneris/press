@@ -10,9 +10,10 @@ use App\Models\User;
  */
 class SubscriptionPolicy
 {
+    /** Everyone's subscriptions, in the admin. Members see their own. */
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->isSuperAdmin();
     }
 
     public function view(User $user, CustomerSubscription $subscription): bool

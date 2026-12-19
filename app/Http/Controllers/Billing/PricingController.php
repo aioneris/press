@@ -93,6 +93,7 @@ class PricingController extends Controller
                 'id' => $renewing->id,
                 'plan' => $renewing->plan()->value('name'),
                 'ends_at' => $renewing->current_period_end->toIso8601String(),
+                'changes_plan' => (int) $renewing->plan_id !== (int) $plan->id,
             ],
             'eachPeriod' => $renewing !== null || app(ManualPaymentMethods::class)->chargesEachPeriod(),
         ]);

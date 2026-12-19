@@ -23,10 +23,9 @@ class SubscriptionController extends Controller
         private SubscriptionService $subscriptionService
     ) {}
 
+    /** The signed-in member's own subscriptions; viewAny is the admin's list of everyone's. */
     public function index()
     {
-        $this->authorize('viewAny', CustomerSubscription::class);
-
         $this->subscriptionService->normalizeCurrentSubscriptions(auth()->user());
 
         $subscriptions = auth()->user()

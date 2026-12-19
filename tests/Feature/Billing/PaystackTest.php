@@ -1,10 +1,12 @@
 <?php
 
+use App\Models\BillingPayment;
 use App\Models\CustomerSubscription;
 use App\Models\PlanPrice;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Models\WebhookLog;
+use App\Services\Billing\SubscriptionService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -34,7 +36,7 @@ beforeEach(function () {
 
 function paystackTransaction(User $user, PlanPrice $price, array $overrides = []): array
 {
-    return array_replace_recursive([
+    $transaction = array_replace_recursive([
         'status' => 'success',
         'reference' => 'cps_ref_123456',
         'amount' => $price->amount,
@@ -44,6 +46,9 @@ function paystackTransaction(User $user, PlanPrice $price, array $overrides = []
         'plan_object' => ['id' => 9],
         'metadata' => ['user_id' => $user->id, 'plan_id' => $price->plan_id, 'price_id' => $price->id, 'interval' => 'monthly'],
     ], $overrides);
+    $transaction['metadata']['signature'] ??= paystackSignature($transaction['reference'], $transaction['metadata']);
+
+    return $transaction;
 }
 
 function paystackSubscription(CustomerSubscription|array $overrides = []): CustomerSubscription
@@ -188,6 +193,56 @@ test('the callback rejects an underpayment or another currency', function (array
     'other currency' => [['currency' => 'USD']],
     'failed' => [['status' => 'abandoned']],
 ]);
+
+test('a payment not started on this website activates nothing', function (array $overrides) {
+    Http::fake([
+        'api.paystack.co/transaction/verify/*' => Http::response(['status' => true, 'data' => paystackTransaction($this->member, $this->price, $overrides)]),
+        'api.paystack.co/subscription*' => Http::response(['status' => true, 'data' => []]),
+    ]);
+
+    $this->actingAs($this->member)
+        ->get(route('billing.paystack.callback', ['reference' => 'cps_ref_123456']))
+        ->assertRedirect(route('pricing.show'));
+    signedPaystackWebhook(['event' => 'charge.success', 'data' => paystackTransaction($this->member, $this->price, $overrides)])->assertOk();
+
+    expect(CustomerSubscription::query()->count())->toBe(0);
+})->with([
+    'unsigned' => [['metadata' => ['signature' => '']]],
+    'signed for another payment' => [['metadata' => ['signature' => str_repeat('a', 64)]]],
+]);
+
+test('an old payment does not bring a paid plan back after moving to a free one', function () {
+    $free = SubscriptionPlan::factory()->create(['is_active' => true]);
+    PlanPrice::factory()->create(['plan_id' => $free->id, 'interval' => 'monthly', 'amount' => 0, 'is_active' => true]);
+    Http::fake([
+        'api.paystack.co/transaction/verify/*' => Http::response(['status' => true, 'data' => paystackTransaction($this->member, $this->price)]),
+        'api.paystack.co/subscription*' => Http::response(['status' => true, 'data' => []]),
+    ]);
+    $callback = route('billing.paystack.callback', ['reference' => 'cps_ref_123456']);
+
+    $this->actingAs($this->member)->get($callback);
+    app(SubscriptionService::class)->subscribeToFreePlan($this->member, $free);
+    $this->get($callback);
+
+    $current = CustomerSubscription::query()->whereNotNull('current_subscription_key')->sole();
+    expect($current->plan_id)->toBe($free->id)
+        ->and(CustomerSubscription::query()->count())->toBe(1);
+});
+
+test('a card payment cannot settle another request by using its reference', function () {
+    $dear = PlanPrice::factory()->create(['plan_id' => SubscriptionPlan::factory()->create(['is_active' => true])->id, 'interval' => 'monthly', 'amount' => 9000000, 'is_active' => true]);
+    $request = BillingPayment::query()->create([
+        'user_id' => $this->member->id, 'plan_id' => $dear->plan_id, 'plan_price_id' => $dear->id, 'method' => 'bank',
+        'reference' => 'CP-ABCDEFGH', 'amount' => 9000000, 'currency' => 'NGN', 'status' => BillingPayment::AWAITING, 'expires_at' => now()->addDay(),
+    ]);
+    // Even with a good signature.
+    Http::fake(['api.paystack.co/transaction/verify/*' => Http::response(['status' => true, 'data' => paystackTransaction($this->member, $this->price, ['reference' => 'CP-ABCDEFGH', 'metadata' => ['once' => true]])])]);
+
+    $this->actingAs($this->member)->get(route('billing.paystack.callback', ['reference' => 'CP-ABCDEFGH']))->assertRedirect(route('pricing.show'));
+
+    expect($request->fresh()->status)->toBe(BillingPayment::AWAITING)
+        ->and(CustomerSubscription::query()->count())->toBe(0);
+});
 
 test('webhooks need a valid signature', function () {
     $this->call('POST', '/webhooks/paystack', [], [], [], [

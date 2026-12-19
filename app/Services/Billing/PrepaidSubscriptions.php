@@ -23,6 +23,9 @@ class PrepaidSubscriptions
 {
     public const RENEWAL = 'each_period';
 
+    /** Moving to a much cheaper plan adds at most this much time. */
+    private const MAX_CONVERTED_DAYS = 5 * 365;
+
     public function __construct(private readonly PaymentGateways $gateways) {}
 
     /**
@@ -97,7 +100,16 @@ class PrepaidSubscriptions
 
     private function extend(CustomerSubscription $subscription, PlanPrice $price, string $provider, BillingPayment $payment): CustomerSubscription
     {
-        $from = $subscription->current_period_end->isFuture() ? $subscription->current_period_end->copy() : now();
+        // The same plan gets one more period on the end. Another plan starts now,
+        // and the time left is worth only what was paid for it: a year of the
+        // cheapest plan must not become a year of the dearest.
+        $changesPlan = (int) $subscription->plan_id !== (int) $price->plan_id;
+        $from = ! $changesPlan && $subscription->current_period_end->isFuture() ? $subscription->current_period_end->copy() : now();
+        $end = $this->periodEnd($from, $price);
+
+        if ($changesPlan) {
+            $end->addSeconds($this->convertedSeconds($subscription, $price, $payment));
+        }
 
         $subscription->update([
             'plan_id' => $price->plan_id,
@@ -105,7 +117,7 @@ class PrepaidSubscriptions
             'amount' => $price->amount,
             'status' => 'active',
             'current_period_start' => $from,
-            'current_period_end' => $this->periodEnd($from, $price),
+            'current_period_end' => $end,
             'canceled_at' => null,
             'current_subscription_key' => CustomerSubscription::currentSubscriptionKeyFor($subscription->user_id),
             'metadata' => array_merge($subscription->metadata ?? [], [
@@ -118,6 +130,45 @@ class PrepaidSubscriptions
         ]);
 
         return $subscription->refresh();
+    }
+
+    /**
+     * What the unused time of $subscription buys on another plan, in seconds.
+     * Its value is counted at the lowest rate it can have been paid at, since
+     * cheap annual and dearer monthly periods may have been stacked.
+     */
+    private function convertedSeconds(CustomerSubscription $subscription, PlanPrice $price, BillingPayment $payment): int
+    {
+        $left = (int) max(0, now()->diffInSeconds($subscription->current_period_end, false));
+        $currency = data_get($subscription->metadata, 'currency');
+        $newRate = $this->dailyRate((int) $price->amount, $price->interval);
+
+        // Free plans cost nothing, and amounts in two currencies cannot be compared.
+        if ($left === 0 || (int) $subscription->amount < 1 || $newRate <= 0 || (filled($currency) && $currency !== $payment->currency)) {
+            return 0;
+        }
+
+        $paid = BillingPayment::query()
+            ->where('subscription_id', $subscription->getKey())
+            ->where('plan_id', $subscription->plan_id)
+            ->where('status', BillingPayment::CONFIRMED)
+            ->with('price')
+            ->get()
+            ->map(fn (BillingPayment $old): float => $this->dailyRate((int) $old->amount, (string) $old->price?->interval));
+
+        $oldRate = $paid
+            ->push($this->dailyRate((int) $subscription->amount, $subscription->interval))
+            ->merge(PlanPrice::query()->where('plan_id', $subscription->plan_id)->where('is_active', true)->get()
+                ->map(fn (PlanPrice $old): float => $this->dailyRate((int) $old->amount, $old->interval)))
+            ->filter(fn (float $rate): bool => $rate > 0)
+            ->min();
+
+        return (int) min($left * $oldRate / $newRate, self::MAX_CONVERTED_DAYS * 86400);
+    }
+
+    private function dailyRate(int $amount, string $interval): float
+    {
+        return $amount / ($interval === 'annually' ? 365 : 365 / 12);
     }
 
     private function start(BillingPayment $payment, PlanPrice $price, string $provider): CustomerSubscription

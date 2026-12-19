@@ -80,8 +80,8 @@ class SubscriptionService
             $payload['default_payment_method'] = $paymentMethod;
         }
 
-        if ($price->trial_days > 0) {
-            $payload['trial_period_days'] = $price->trial_days;
+        if (($trialDays = $this->trialDays((int) $user->id, $price)) > 0) {
+            $payload['trial_period_days'] = $trialDays;
         }
 
         $subscription = $this->getStripeClient()->subscriptions->create($payload);
@@ -249,7 +249,10 @@ class SubscriptionService
                         'price' => $stripePriceId,
                     ],
                 ],
-                'proration_behavior' => $prorateCosts ? 'create_prorations' : 'none',
+                'proration_behavior' => $prorateCosts ? 'always_invoice' : 'none',
+                // The difference is paid now, or the plan does not change: otherwise
+                // a year of a dearer plan could be used before its first invoice.
+                ...($prorateCosts ? ['payment_behavior' => 'error_if_incomplete'] : []),
                 'expand' => ['latest_invoice.payment_intent'],
             ]
         );
@@ -572,8 +575,8 @@ class SubscriptionService
             'expand' => ['latest_invoice.payment_intent'],
         ];
 
-        if ($price->trial_days > 0) {
-            $payload['trial_period_days'] = $price->trial_days;
+        if (($trialDays = $this->trialDays((int) $subscription->user_id, $price)) > 0) {
+            $payload['trial_period_days'] = $trialDays;
         }
 
         $stripeSubscription = $this->getStripeClient()->subscriptions->create($payload);
@@ -621,6 +624,17 @@ class SubscriptionService
 
             throw $e;
         }
+    }
+
+    /** One free trial per member, on whichever plan they take it. */
+    private function trialDays(int $userId, PlanPrice $price): int
+    {
+        $had = CustomerSubscription::query()
+            ->where('user_id', $userId)
+            ->where(fn ($query) => $query->whereNotNull('trial_ends_at')->orWhere('metadata->had_trial', true))
+            ->exists();
+
+        return $had ? 0 : max(0, (int) $price->trial_days);
     }
 
     private function syncSubscriptionToDB(
@@ -793,11 +807,14 @@ class SubscriptionService
                 'trial_ends_at' => null,
                 'canceled_at' => null,
                 'ended_at' => null,
-                'metadata' => [
+                'metadata' => array_filter([
                     'provider' => 'free',
                     'currency' => config('services.stripe.currency', 'USD'),
                     'free_tier' => true,
-                ],
+                    // So the old payment cannot start the paid plan again, nor a second trial begin.
+                    'paystack_reference' => data_get($subscription->metadata, 'paystack_reference'),
+                    'had_trial' => $subscription->trial_ends_at !== null || data_get($subscription->metadata, 'had_trial') ? true : null,
+                ]),
             ]);
 
             return $subscription->refresh();

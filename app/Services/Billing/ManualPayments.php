@@ -102,16 +102,12 @@ class ManualPayments
     {
         $this->ensureOwner($user, $payment);
 
-        if (! in_array($payment->status, [BillingPayment::AWAITING, BillingPayment::SUBMITTED], true)) {
-            throw new InvalidArgumentException('This payment is closed.');
-        }
-
-        $payment->forceFill([
+        $this->changeOpen($payment, [
             'status' => BillingPayment::SUBMITTED,
             'payer_reference' => Str::limit(trim($payerReference), 200, ''),
             'payer_note' => filled($note) ? Str::limit(trim((string) $note), 1000, '') : null,
             'submitted_at' => now(),
-        ])->save();
+        ]);
 
         $this->audit->record('billing.manual_payment_submitted', $user, $payment, ['reference' => $payment->reference]);
 
@@ -122,11 +118,7 @@ class ManualPayments
     {
         $this->ensureOwner($user, $payment);
 
-        if (! $payment->isOpen()) {
-            throw new InvalidArgumentException('This payment is closed.');
-        }
-
-        $payment->forceFill(['status' => BillingPayment::CANCELED])->save();
+        $this->changeOpen($payment, ['status' => BillingPayment::CANCELED]);
         $this->audit->record('billing.manual_payment_canceled', $user, $payment, ['reference' => $payment->reference]);
     }
 
@@ -137,7 +129,7 @@ class ManualPayments
     {
         $this->ensureReviewer($admin);
 
-        if (! $payment->isOpen()) {
+        if (! $payment->refresh()->isOpen()) {
             throw new InvalidArgumentException('This payment was already '.$payment->status.'.');
         }
 
@@ -168,16 +160,12 @@ class ManualPayments
     {
         $this->ensureReviewer($admin);
 
-        if (! $payment->isOpen()) {
-            throw new InvalidArgumentException('This payment was already '.$payment->status.'.');
-        }
-
-        $payment->forceFill([
+        $this->changeOpen($payment, [
             'status' => BillingPayment::REJECTED,
             'reviewed_by' => $admin->getKey(),
             'reviewed_at' => now(),
             'review_note' => trim($reason),
-        ])->save();
+        ]);
 
         $this->audit->record('billing.manual_payment_rejected', $admin, $payment, ['reference' => $payment->reference]);
 
@@ -210,6 +198,27 @@ class ManualPayments
             $user->notify($notice);
         } catch (\Throwable $e) {
             Log::warning('Billing email could not be sent', ['user_id' => $user->id, 'subject' => $notice->subject, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Change a payment that is still open, as it is now in the database: it
+     * may have been confirmed since the page was opened.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function changeOpen(BillingPayment $payment, array $attributes): void
+    {
+        $changed = DB::transaction(function () use ($payment, $attributes): bool {
+            $locked = BillingPayment::query()->lockForUpdate()->findOrFail($payment->getKey());
+
+            return $locked->isOpen() && $locked->forceFill($attributes)->save();
+        });
+
+        $payment->refresh();
+
+        if (! $changed) {
+            throw new InvalidArgumentException('This payment was already '.$payment->status.'.');
         }
     }
 

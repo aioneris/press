@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Billing\ManualPaymentMethods;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -85,6 +86,20 @@ class CustomerSubscription extends Model
     public function scopeActive($query)
     {
         return $query->whereIn('status', self::CURRENT_SLOT_STATUSES);
+    }
+
+    /**
+     * Subscriptions that give what their plan includes: paid or on trial, and
+     * not past their period and the grace days. A first payment that never
+     * went through (incomplete, unpaid) gives nothing.
+     */
+    public function scopeEntitled($query)
+    {
+        $graceDays = rescue(fn () => app(ManualPaymentMethods::class)->graceDays(), 0, report: false);
+
+        return $query->whereIn('status', ['active', 'trialing', 'past_due'])
+            ->whereNull('ended_at')
+            ->where(fn ($q) => $q->whereNull('current_period_end')->orWhere('current_period_end', '>', now()->subDays($graceDays)));
     }
 
     public function scopeForUser($query, User $user)

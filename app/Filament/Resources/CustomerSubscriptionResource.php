@@ -16,6 +16,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -36,6 +37,25 @@ class CustomerSubscriptionResource extends Resource
     public static function canAccess(): bool
     {
         return Gate::allows('viewAny', CustomerSubscription::class);
+    }
+
+    /**
+     * The policy lets members manage their own subscription; here, where its
+     * plan and dates can be typed in, that must not include staff.
+     */
+    public static function canView(Model $record): bool
+    {
+        return static::canAccess();
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return static::canAccess();
+    }
+
+    public static function canCreate(): bool
+    {
+        return static::canAccess();
     }
 
     public static function shouldRegisterNavigation(): bool

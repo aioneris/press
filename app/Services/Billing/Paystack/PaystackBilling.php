@@ -85,6 +85,7 @@ class PaystackBilling
                 'interval' => $price->interval,
                 'once' => $once ?: null,
                 'renews' => $renewing?->getKey(),
+                'signature' => $this->signature($reference, $user->id, $price->id, $once, $renewing?->getKey()),
             ]),
         ], fn ($value) => $value !== null));
 
@@ -245,6 +246,12 @@ class PaystackBilling
             throw new InvalidArgumentException('The payment was not completed.');
         }
 
+        // Anyone can start a transaction with the public key and write its
+        // reference and metadata, so only ones made by initialize() count.
+        if (! $this->startedHere($transaction)) {
+            throw new InvalidArgumentException('This payment was not started on this website.');
+        }
+
         $reference = (string) ($transaction['reference'] ?? '');
         $user = User::query()->findOrFail((int) data_get($transaction, 'metadata.user_id'));
         $price = PlanPrice::query()->with('plan')->findOrFail((int) data_get($transaction, 'metadata.price_id'));
@@ -343,7 +350,33 @@ class PaystackBilling
             'submitted_at' => now(),
         ]);
 
+        if ($payment->method !== self::PROVIDER || (int) $payment->user_id !== $user->id || (int) $payment->plan_price_id !== $price->id) {
+            throw new InvalidArgumentException('This payment reference belongs to another payment.');
+        }
+
         return app(PrepaidSubscriptions::class)->apply($payment, self::PROVIDER);
+    }
+
+    /**
+     * @param  array<string, mixed>  $transaction
+     */
+    private function startedHere(array $transaction): bool
+    {
+        $signature = data_get($transaction, 'metadata.signature');
+        $renews = data_get($transaction, 'metadata.renews');
+
+        return is_string($signature) && hash_equals($this->signature(
+            (string) ($transaction['reference'] ?? ''),
+            (int) data_get($transaction, 'metadata.user_id'),
+            (int) data_get($transaction, 'metadata.price_id'),
+            (bool) data_get($transaction, 'metadata.once'),
+            $renews === null ? null : (int) $renews,
+        ), $signature);
+    }
+
+    private function signature(string $reference, int $userId, int $priceId, bool $once, ?int $renews): string
+    {
+        return hash_hmac('sha256', implode('|', ['paystack-checkout', $reference, $userId, $priceId, $once ? 'once' : 'recurring', $renews ?? '']), (string) config('app.key'));
     }
 
     /**
@@ -378,8 +411,11 @@ class PaystackBilling
      */
     private function onChargeSuccess(array $data): void
     {
-        if (data_get($data, 'metadata.user_id') && data_get($data, 'metadata.price_id')) {
+        // Automatic renewals are handled by the invoice events.
+        if ($this->startedHere($data)) {
             $this->activate($data);
+        } elseif (data_get($data, 'metadata.price_id')) {
+            Log::warning('Ignored a Paystack payment that was not started on this website', ['reference' => $data['reference'] ?? null]);
         }
     }
 
