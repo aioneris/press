@@ -38,3 +38,7 @@ php artisan key:generate
 ```
 
 Open `http://localhost` for the site or `http://localhost/admin` to start the setup wizard. Sign in with `demo@pressbyc.com` and the password `password`.
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) to report bugs, run tests, or open a pull request.
