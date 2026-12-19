@@ -33,7 +33,7 @@ final class RichTextRenderer
         'code' => 'code',
     ];
 
-    /** @var array<string, true> */
+    /** @var array<string, int> each id given out, and the last number added to it */
     private array $usedIds = [];
 
     /** @var list<array{id: string, text: string, level: int}> */
@@ -159,12 +159,14 @@ final class RichTextRenderer
     private function heading(array $node, array $attrs): string
     {
         $level = is_int($attrs['level'] ?? null) ? max(2, min(6, $attrs['level'])) : 2;
-        $text = trim(strip_tags(html_entity_decode($this->children($node), ENT_QUOTES | ENT_HTML5)));
+        // Rendered once: doing it again here would double the work with every level of nesting.
+        $inner = $this->children($node);
+        $text = trim(strip_tags(html_entity_decode($inner, ENT_QUOTES | ENT_HTML5)));
         $id = $this->uniqueId($text);
 
         $this->headings[] = ['id' => $id, 'text' => $text, 'level' => $level];
 
-        return "<h{$level} id=\"{$id}\"{$this->align($attrs)}>{$this->children($node)}</h{$level}>";
+        return "<h{$level} id=\"{$id}\"{$this->align($attrs)}>{$inner}</h{$level}>";
     }
 
     /**
@@ -268,14 +270,16 @@ final class RichTextRenderer
         $base = Str::slug(Str::limit($text, 60, '')) ?: 'section';
         $base = preg_match('/^[a-z]/', $base) ? $base : "h-{$base}";
         $id = $base;
-        $suffix = 2;
+        $suffix = $this->usedIds[$base] ?? 1;
 
+        // Goes on from the last number used, however many headings are the same.
         while (isset($this->usedIds[$id])) {
-            $id = "{$base}-{$suffix}";
             $suffix++;
+            $id = "{$base}-{$suffix}";
         }
 
-        $this->usedIds[$id] = true;
+        $this->usedIds[$base] = $suffix;
+        $this->usedIds[$id] ??= 1;
 
         return $id;
     }

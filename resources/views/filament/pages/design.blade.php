@@ -49,6 +49,7 @@
 
                     this.setStyle(doc, 'site-theme', themeCss);
                     this.setStyle(doc, 'site-custom-css', customCss);
+                    doc.getElementById('site-custom-css-full')?.remove();
                 } catch (e) {
                     this.reload();
                 }

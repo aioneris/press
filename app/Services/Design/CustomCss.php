@@ -24,6 +24,9 @@ final class CustomCss
         '-moz-binding' => '-moz-binding is not allowed.',
     ];
 
+    /** CSS functions that fetch what they are given. */
+    private const FETCHES = ['url', 'src', 'image', 'image-set', 'cross-fade'];
+
     /**
      * Why the CSS cannot be saved, or null when it can.
      */
@@ -38,12 +41,7 @@ final class CustomCss
         }
 
         // Comments and escapes could hide a word ("java\73 cript:"), so check a decoded copy too.
-        $decoded = strtolower((string) preg_replace_callback(
-            '/\\\\([0-9a-fA-F]{1,6})\s?/',
-            fn (array $m) => mb_chr((int) hexdec($m[1])) ?: '',
-            (string) preg_replace('#/\*.*?\*/#s', '', $css),
-        ));
-        $decoded = (string) preg_replace('/\\\\(.)/', '$1', $decoded);
+        $decoded = self::decode((string) preg_replace('#/\*.*?\*/#s', '', $css));
 
         foreach (self::FORBIDDEN as $needle => $reason) {
             if (str_contains(strtolower($css), $needle) || str_contains($decoded, $needle) || str_contains(preg_replace('/\s+/', '', $decoded) ?? '', $needle)) {
@@ -52,5 +50,77 @@ final class CustomCss
         }
 
         return null;
+    }
+
+    /**
+     * Whether the CSS makes the browser fetch anything. Together with
+     * attribute selectors that can send out what a page holds, such as what is
+     * typed in a form, so pages with fields get withoutRequests() instead.
+     */
+    public static function makesRequests(string $css): bool
+    {
+        // With and without comments: each can hide something from the other.
+        foreach ([$css, (string) preg_replace('#/\*.*?\*/#s', '', $css)] as $copy) {
+            if (preg_match('/(?:url|src)\(\s*+["\']?+\s*+(?!data:)|(?:image|image-set|cross-fade)\(/', self::decode($copy)) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The same CSS with everything that fetches replaced by "none", keeping
+     * embedded data: files. Whatever cannot be read for certain is left out,
+     * down to all of it.
+     */
+    public static function withoutRequests(string $css): string
+    {
+        if (! self::makesRequests($css)) {
+            return $css;
+        }
+
+        // A comment, a string, or a name directly followed by "(".
+        $token = '~/\*.*?\*/|"(?:\\\\.|[^"\\\\])*+"|\'(?:\\\\.|[^\'\\\\])*+\'|(?<name>(?:[-\w]|[^\x00-\x7F]|\\\\(?:[0-9a-fA-F]{1,6}\s?|.))++)\(~s';
+        $arguments = '~\G(?<args>(?:/\*.*?\*/|"(?:\\\\.|[^"\\\\])*+"|\'(?:\\\\.|[^\'\\\\])*+\'|\\\\.|[^()"\'\\\\]|\((?&args)\))*+)\)~s';
+        $safe = '';
+        $at = 0;
+
+        while (($found = preg_match($token, $css, $match, PREG_OFFSET_CAPTURE, $at)) === 1) {
+            $start = $match[0][1];
+            $next = $start + strlen($match[0][0]);
+            $name = isset($match['name']) ? (string) preg_replace('/^-\w+-/', '', self::decode($match['name'][0])) : '';
+
+            if (! in_array($name, self::FETCHES, true)) {
+                $safe .= substr($css, $at, $next - $at);
+                $at = $next;
+
+                continue;
+            }
+
+            if (preg_match($arguments, $css, $rest, 0, $next) !== 1) {
+                return '';
+            }
+
+            $whole = $match[0][0].$rest[0];
+            $safe .= substr($css, $at, $start - $at).(self::makesRequests($whole) ? 'none' : $whole);
+            $at = $next + strlen($rest[0]);
+        }
+
+        $safe .= substr($css, $at);
+
+        return $found === false || self::makesRequests($safe) ? '' : $safe;
+    }
+
+    /** Lower case, with escapes such as "\75 rl(" undone. */
+    private static function decode(string $css): string
+    {
+        $decoded = strtolower((string) preg_replace_callback(
+            '/\\\\([0-9a-fA-F]{1,6})\s?/',
+            fn (array $m) => mb_chr((int) hexdec($m[1])) ?: '',
+            $css,
+        ));
+
+        return (string) preg_replace('/\\\\(.)/', '$1', $decoded);
     }
 }

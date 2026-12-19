@@ -170,6 +170,12 @@ final class RichTextValidator
             return;
         }
 
+        if ($type === 'heading' && array_filter($node['content'], fn ($child) => ! in_array(is_array($child) ? ($child['type'] ?? null) : null, ['text', 'hardBreak', 'image'], true)) !== []) {
+            $this->errors[$at] = 'Headings can only contain text and images.';
+
+            return;
+        }
+
         foreach ($node['content'] as $index => $child) {
             $this->node($child, "{$path}.content.{$index}", $depth + 1);
         }

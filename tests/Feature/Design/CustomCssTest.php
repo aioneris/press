@@ -98,3 +98,51 @@ test('the design page shows a css error on the field instead of saving', functio
 
     expect(DesignVersion::query()->count())->toBe(0);
 });
+
+test('css that fetches something is found however it is written', function (string $css, bool $fetches) {
+    expect(CustomCss::makesRequests($css))->toBe($fetches);
+})->with([
+    'plain' => ['.a { color: red }', false],
+    'data image' => ['.a { background: url("data:image/svg+xml,%3Csvg/%3E") }', false],
+    'remote image' => ['.a { background: url(https://evil.example/x) }', true],
+    'quoted and spaced' => ['.a { background: url(  "https://evil.example/x") }', true],
+    'escaped' => ['.a { background: \75 rl(https://evil.example/x) }', true],
+    'image-set' => ['.a { background: image-set("data:x" 1x, "https://evil.example/x" 2x) }', true],
+    'hidden between strings' => ['.a::before { content: "/*" } .b { background: url(https://evil.example/x) } .c::before { content: "*/" }', true],
+]);
+
+test('what css fetches can be taken out, leaving the rest', function (string $css, string $left) {
+    expect(CustomCss::withoutRequests($css))->toBe($left)
+        ->and(CustomCss::makesRequests($left))->toBeFalse();
+})->with([
+    'nothing to take out' => ['.a { color: red }', '.a { color: red }'],
+    'remote image' => ['.a { background: url(https://evil.example/x) no-repeat; color: red }', '.a { background: none no-repeat; color: red }'],
+    'quoted, with a bracket' => ['.a { background: url("https://evil.example/x)y") } .b { color: red }', '.a { background: none } .b { color: red }'],
+    'embedded image kept' => ['.a { background: url("data:image/svg+xml,%3Csvg/%3E"), url(/x.png) }', '.a { background: url("data:image/svg+xml,%3Csvg/%3E"), none }'],
+    'image-set' => ['.a { background: -webkit-image-set(url("/a.png") 1x, "https://evil.example/x" 2x); margin: calc(1px + 2px) }', '.a { background: none; margin: calc(1px + 2px) }'],
+    'inside another function' => ['.a { background: var(--x, url(/x.png)) }', '.a { background: var(--x, none) }'],
+    'escaped name' => ['.a { background: \75 rl(https://evil.example/x) }', '.a { background: none }'],
+    'escaped class names kept' => ['.md\:w-1\/2 { width: 50% } .a { background: url(/x) }', '.md\:w-1\/2 { width: 50% } .a { background: none }'],
+    'font' => ['@font-face { font-family: X; src: url(/x.woff2) format("woff2") }', '@font-face { font-family: X; src: none format("woff2") }'],
+    'never closed' => ['.a { color: red } .b { background: url(https://evil.example/x', ''],
+    'hidden in a broken string' => [".a { content: \"\n} .b { background: url(https://evil.example/x) } .c { content: \"\n}", ''],
+]);
+
+test('css that fetches something is sent switched off, with a copy that fetches nothing', function () {
+    publishCustomCss($this->superAdmin, 'input[value^="a"] { color: red; background: url(https://evil.example/a) }');
+    publishContent(Page::class, pageInput(['slug' => 'about-us']));
+
+    foreach (['/about-us', '/login'] as $address) {
+        expect($this->get($address)->assertOk()->getContent())
+            ->toContain('<style id="site-custom-css">input[value^="a"] { color: red; background: none }</style>')
+            ->toContain('<style id="site-custom-css-full" media="not all">input[value^="a"] { color: red; background: url(https://evil.example/a) }</style>');
+    }
+});
+
+test('the page does not carry the session token where css can read it', function () {
+    publishContent(Page::class, pageInput(['slug' => 'about-us']));
+
+    $html = $this->get('/about-us')->assertOk()->getContent();
+
+    expect($html)->not->toContain(session()->token())->not->toContain('csrf-token');
+});

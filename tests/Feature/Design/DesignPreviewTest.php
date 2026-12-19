@@ -29,11 +29,21 @@ test('designers preview the draft on the real pages, without caching or indexing
     $response->assertInertia(fn (Assert $page) => $page
         ->where('design.header.layout', 'centered')
         ->where('designPreview.mode', 'draft')
+        ->where('designPreview.live', false)
         ->where('designPreview.exit_url', route('design.preview.exit')));
 
     expect($response->headers->get('Cache-Control'))->toContain('no-store')
         ->and($response->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow')
         ->and($response->headers->get('Referrer-Policy'))->toBe('no-referrer');
+});
+
+test('nothing says the design is a draft once it is the published one', function () {
+    $this->actingAs($this->admin)->get('/design-preview/start?to=/');
+    app(SiteDesignService::class)->publish($this->admin, $this->state->lock_version);
+
+    $this->get('/')->assertInertia(fn (Assert $page) => $page
+        ->where('design.header.layout', 'centered')
+        ->where('designPreview.live', true));
 });
 
 test('people without the design permission cannot start a draft preview', function () {

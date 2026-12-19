@@ -583,7 +583,7 @@ class Design extends Page implements HasForms
                         .'<code>#page-12</code> or <code>#post-7</code> (rename it in its Custom CSS panel), with <code>[data-view="blog"]</code> for listings, '
                         .'search and other views, and <code>.site-header</code> / <code>.site-footer</code> inside.'
                     )),
-                    $editor('website')->helperText('Kept with the design, so updates never replace it. Not allowed: "<", @import, javascript: and expression().'),
+                    $editor('website')->helperText('Kept with the design, so updates never replace it. Not allowed: "<", @import, javascript: and expression(). Files it loads with url() show only on pages without a form, search or comments, as they could send out what visitors type.'),
                 ]),
             Section::make('Admin panel')
                 ->icon('heroicon-o-squares-2x2')

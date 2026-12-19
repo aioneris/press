@@ -24,7 +24,7 @@ class ApplyDesignPreview
         }
 
         $request->attributes->set('design.preview', $preview['design']);
-        $request->attributes->set('design.preview_banner', ['label' => $preview['label'], 'mode' => $preview['mode']]);
+        $request->attributes->set('design.preview_banner', ['label' => $preview['label'], 'mode' => $preview['mode'], 'live' => $preview['live'] ?? false]);
 
         $response = $next($request);
 

@@ -134,7 +134,7 @@ class DesignPreview
      * The design this request previews, checked again on every request so a
      * revoked link or a removed permission ends the preview straight away.
      *
-     * @return array{design: array<string, mixed>, label: string, mode: string}|null
+     * @return array{design: array<string, mixed>, label: string, mode: string, live?: bool}|null
      */
     public function current(Request $request): ?array
     {
@@ -163,7 +163,7 @@ class DesignPreview
 
     /**
      * @param  array<string, mixed>  $preview
-     * @return array{design: array<string, mixed>, label: string, mode: string}|null
+     * @return array{design: array<string, mixed>, label: string, mode: string, live?: bool}|null
      */
     private function draftFor(Request $request, array $preview): ?array
     {
@@ -177,12 +177,14 @@ class DesignPreview
 
         return is_array($working)
             ? ['design' => DesignDocument::hydrate($working), 'label' => 'your unsaved design changes', 'mode' => 'draft']
-            : ['design' => $this->design->draft(), 'label' => 'the draft website design', 'mode' => 'draft'];
+            // Opening the Design page starts this for the whole session. While
+            // the draft is what is live, there is nothing to tell them about.
+            : ['design' => $draft = $this->design->draft(), 'label' => 'the draft website design', 'mode' => 'draft', 'live' => $draft == $this->design->published()];
     }
 
     /**
      * @param  array<string, mixed>  $preview
-     * @return array{design: array<string, mixed>, label: string, mode: string}|null
+     * @return array{design: array<string, mixed>, label: string, mode: string, live?: bool}|null
      */
     private function linkFor(array $preview): ?array
     {

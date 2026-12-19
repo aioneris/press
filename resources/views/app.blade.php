@@ -3,7 +3,6 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
 
         {{-- Server-rendered head first (when SSR runs), so the fallback title is only printed when SSR did not provide one. --}}
         @inertiaHead
@@ -28,6 +27,10 @@
         @if (! empty($customCss))
             {{-- Custom CSS from Design > Custom CSS; last, so it overrides everything (checked by App\Services\Design\CustomCss). --}}
             <style id="site-custom-css">{!! $customCss !!}</style>
+        @endif
+        @if (! empty($customCssFull))
+            {{-- The same with what it fetches, switched on by resources/js/lib/custom-css.ts on pages without fields. --}}
+            <style id="site-custom-css-full" media="not all">{!! $customCssFull !!}</style>
         @endif
     </head>
     <body class="font-sans antialiased">

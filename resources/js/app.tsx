@@ -5,6 +5,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { route as routeFn } from 'ziggy-js';
 import { initializeTheme } from './hooks/use-appearance';
+import { guardCustomCss } from './lib/custom-css';
 import { documentTitle } from './lib/document-title';
 import type { SharedData } from './types';
 
@@ -24,6 +25,8 @@ router.on('invalid', (event) => {
         window.location.href = url;
     }
 });
+
+guardCustomCss();
 
 createInertiaApp({
     title: documentTitle,
