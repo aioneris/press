@@ -4,22 +4,34 @@ namespace App\Filament\Pages;
 
 use App\Http\Middleware\LimitTemporaryUploads;
 use App\Jobs\ExportWebsite;
+use App\Models\ContentCollection;
+use App\Models\Page as ContentPage;
+use App\Models\Post;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\VersionedModel;
 use App\Services\Portability\ImportException;
 use App\Services\Portability\SiteImporter;
+use App\Support\Features;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\GridDirection;
+use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
@@ -66,7 +78,7 @@ class ImportExport extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->form->fill(['conflicts' => SiteImporter::RENAME, 'design' => false, 'settings' => false]);
+        $this->form->fill(['conflicts' => SiteImporter::OVERWRITE, 'design' => false, 'custom_css' => false, 'settings' => false]);
     }
 
     public function form(Schema $schema): Schema
@@ -76,7 +88,8 @@ class ImportExport extends Page implements HasForms
             ->components([
                 FileUpload::make('file')
                     ->label('Export file')
-                    ->helperText('A .zip made by Export on any Press by C website. Very large sites import faster with php artisan cms:import.')
+                    ->hiddenLabel()
+                    ->placeholder('Drop an export (.zip) here, or <span class="filepond--label-action">choose a file</span>')
                     ->acceptedFileTypes(['application/zip', 'application/x-zip-compressed', 'application/octet-stream'])
                     ->maxSize(LimitTemporaryUploads::IMPORT_MAX_KB)
                     ->storeFiles(false)
@@ -84,24 +97,40 @@ class ImportExport extends Page implements HasForms
                     ->afterStateUpdated(fn () => $this->report = null)
                     ->required(),
                 Radio::make('conflicts')
-                    ->label('When a page or post address is already taken')
+                    ->label('If a page or post with the same address is already here')
                     ->options([
-                        SiteImporter::RENAME => 'Import it with a new address (about-2)',
-                        SiteImporter::SKIP => 'Keep mine and leave the imported one out',
+                        SiteImporter::OVERWRITE => 'Replace mine',
+                        SiteImporter::RENAME => 'Keep both',
+                        SiteImporter::SKIP => 'Keep mine',
                     ])
+                    ->descriptions([
+                        SiteImporter::OVERWRITE => 'The old version stays in its history.',
+                        SiteImporter::RENAME => 'The new one becomes about-2.',
+                        SiteImporter::SKIP => 'The new one is left out.',
+                    ])
+                    ->columns(['default' => 1, 'md' => 3])
+                    ->gridDirection(GridDirection::Row)
+                    ->extraAttributes(['class' => 'cp-choice-cards'])
                     ->live()
                     ->afterStateUpdated(fn () => $this->report = null)
                     ->required(),
-                Toggle::make('design')
-                    ->label('Replace the design (theme, header, footer and menus)')
-                    ->helperText('The current design stays in Design history. Your custom CSS is kept.')
-                    ->live()
-                    ->afterStateUpdated(fn () => $this->report = null),
-                Toggle::make('settings')
-                    ->label('Replace public settings (site name, language, homepage, modules and the privacy banner)')
-                    ->live()
-                    ->afterStateUpdated(fn () => $this->report = null),
+                Group::make([
+                    $this->replaceToggle('design', 'Replace the design', 'Theme, header, footer and menus. The current design stays in Design history.'),
+                    $this->replaceToggle('custom_css', 'Replace custom CSS', 'The website’s custom CSS. Off: yours is kept. The admin’s custom CSS is never replaced.')
+                        ->visible(fn (Get $get) => (bool) $get('design')),
+                    $this->replaceToggle('settings', 'Replace public settings', 'Site name, language, homepage, modules and the privacy banner.'),
+                ])->extraAttributes(['class' => 'cp-transfer-switches']),
             ]);
+    }
+
+    private function replaceToggle(string $name, string $label, string $description): Toggle
+    {
+        return Toggle::make($name)
+            ->label($label)
+            ->hintIcon('heroicon-m-question-mark-circle', $description)
+            ->hintColor('gray')
+            ->live()
+            ->afterStateUpdated(fn () => $this->report = null);
     }
 
     // ---------------------------------------------------------------------
@@ -113,21 +142,117 @@ class ImportExport extends Page implements HasForms
         return Action::make('export')
             ->label('Create export')
             ->icon('heroicon-m-archive-box-arrow-down')
-            ->modalHeading('Export this website')
-            ->modalDescription('Pages, posts, categories, tags, reusable sections, forms, theme presets, the design and public settings. Never accounts, passwords, API keys, payment settings, form submissions or subscribers.')
+            ->modalHeading('Create an export')
+            ->modalWidth(Width::ThreeExtraLarge)
+            ->stickyModalHeader()
+            ->stickyModalFooter()
+            ->modalDescription('Never holds accounts, passwords, API keys, payment settings, form submissions, subscribers or what members keep in your apps.')
             ->modalSubmitActionLabel('Create export')
             ->schema([
+                ToggleButtons::make('what')
+                    ->hiddenLabel()
+                    ->options(['site' => 'The whole website', 'chosen' => 'Only what I choose'])
+                    ->icons(['site' => 'heroicon-o-globe-alt', 'chosen' => 'heroicon-o-queue-list'])
+                    ->helperText(fn (Get $get) => $get('what') === 'chosen'
+                        ? 'For updating another copy of this website, such as the live one, with your changes.'
+                        : 'All content, the design and public settings.')
+                    ->default('site')
+                    ->inline()
+                    ->live()
+                    ->required(),
+                CheckboxList::make('parts')
+                    ->label('What to include')
+                    ->options(fn () => array_filter([
+                        'pages' => 'Pages', 'posts' => 'Posts',
+                        'collections' => Features::module('collections') ? 'Collections' : null,
+                        'design' => 'Design', 'settings' => 'Public settings',
+                    ]))
+                    ->descriptions([
+                        'pages' => 'The ones you choose below.',
+                        'posts' => 'The ones you choose below.',
+                        'collections' => 'The ones you choose below, with their entries.',
+                        'design' => 'Theme, header, footer, menus and custom CSS.',
+                        'settings' => 'Site name, language, homepage, modules and the privacy banner.',
+                    ])
+                    ->default(['pages'])
+                    ->columns(['default' => 1, 'sm' => 2])
+                    ->gridDirection(GridDirection::Row)
+                    ->live()
+                    ->required()
+                    ->visible(fn (Get $get) => $get('what') === 'chosen'),
+                $this->itemsField('pages', 'Pages', ContentPage::class),
+                $this->itemsField('posts', 'Posts', Post::class),
+                CheckboxList::make('collections')
+                    ->options(fn () => ContentCollection::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->columns(['default' => 1, 'sm' => 2])
+                    ->required()
+                    ->validationMessages(['required' => 'Choose at least one.'])
+                    ->visible(fn (Get $get) => $get('what') === 'chosen' && in_array('collections', (array) $get('parts'), true)),
                 Toggle::make('with_media')->label('Include media files')->helperText('Off: a much smaller file with picture details only.')->default(true),
             ])
             ->action(function (array $data): void {
-                ExportWebsite::dispatch($this->user()->getKey(), (bool) $data['with_media']);
+                $parts = ($data['what'] ?? 'site') === 'chosen' ? (array) ($data['parts'] ?? []) : null;
 
-                Notification::make()
-                    ->success()
-                    ->title(config('queue.default') === 'sync' ? 'Export ready' : 'Export started')
-                    ->body(config('queue.default') === 'sync' ? 'Download it from the list below.' : 'It appears in the list below when it is ready. Refresh the page to check.')
-                    ->send();
+                self::start((bool) $data['with_media'], $parts === null ? null : [
+                    'pages' => $this->chosenIds($data, $parts, 'pages'),
+                    'posts' => $this->chosenIds($data, $parts, 'posts'),
+                    'collections' => $this->chosenIds($data, $parts, 'collections'),
+                    'design' => in_array('design', $parts, true),
+                    'settings' => in_array('settings', $parts, true),
+                ]);
             });
+    }
+
+    /**
+     * Make an export in the background, and say where it will be.
+     *
+     * @param  array{pages?: list<int>, posts?: list<int>, collections?: list<int>, design?: bool, settings?: bool}|null  $only
+     */
+    public static function start(bool $withMedia, ?array $only = null): void
+    {
+        abort_unless(self::canAccess(), 403);
+
+        ExportWebsite::dispatch((int) Auth::id(), $withMedia, $only);
+        $ready = config('queue.default') === 'sync';
+
+        Notification::make()
+            ->success()
+            ->title($ready ? 'Export ready' : 'Export started')
+            ->body($ready ? 'Download it under System › Import and export.' : 'It appears under System › Import and export when it is ready. Refresh that page to check.')
+            ->actions([Action::make('open')->label('Open Import and export')->url(self::getUrl())])
+            ->send();
+    }
+
+    /**
+     * @param  class-string<VersionedModel>  $class
+     */
+    private function itemsField(string $name, string $label, string $class): CheckboxList
+    {
+        $items = fn () => $class::query()->get(['id', 'draft_title', 'published_slug', 'draft_slug'])
+            ->sortBy('draft_title', SORT_NATURAL | SORT_FLAG_CASE)->keyBy('id');
+
+        return CheckboxList::make($name)
+            ->label($label)
+            ->options(fn () => $items()->map(fn (VersionedModel $item) => $item->draft_title)->all())
+            ->descriptions(fn () => $items()->map(fn (VersionedModel $item) => ($class === Post::class ? '/blog/' : '/').($item->published_slug ?? $item->draft_slug))->all())
+            ->searchable()
+            ->bulkToggleable()
+            ->columns(['default' => 1, 'sm' => 2])
+            ->gridDirection(GridDirection::Row)
+            ->extraAttributes(['class' => 'cp-scroll-list'])
+            ->required()
+            ->validationMessages(['required' => 'Choose at least one.'])
+            ->visible(fn (Get $get) => $get('what') === 'chosen' && in_array($name, (array) $get('parts'), true));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string>  $parts
+     * @return list<int>
+     */
+    private function chosenIds(array $data, array $parts, string $name): array
+    {
+        return in_array($name, $parts, true) ? array_map(intval(...), array_values((array) ($data[$name] ?? []))) : [];
     }
 
     /**
@@ -172,15 +297,32 @@ class ImportExport extends Page implements HasForms
         return Action::make('import')
             ->label('Import')
             ->icon('heroicon-m-arrow-up-tray')
-            ->color('primary')
-            ->disabled(fn () => ! ($this->report['ok'] ?? false) || ! ($this->report['dry_run'] ?? false))
+            ->color(fn () => $this->readyToImport() ? 'primary' : 'gray')
+            ->disabled(fn () => ! $this->readyToImport())
             ->requiresConfirmation()
             ->modalHeading('Import this file?')
             ->modalDescription(fn () => $this->data['design'] || $this->data['settings']
-                ? 'The content is added, and '.collect(['design' => 'the design', 'settings' => 'public settings'])->filter(fn ($label, $key) => $this->data[$key])->implode(' and ').' will be replaced.'
-                : 'The content is added next to yours. Nothing you have is changed.')
+                ? $this->contentEffect().' '.Str::ucfirst(collect(['design' => 'the design', 'settings' => 'public settings'])->filter(fn ($label, $key) => $this->data[$key])->implode(' and ')).' will be replaced.'
+                : $this->contentEffect())
             ->modalSubmitActionLabel('Import')
             ->action(fn () => $this->runImport(dryRun: false));
+    }
+
+    /** Whether the chosen file and options passed a check and wait to be imported. */
+    public function readyToImport(): bool
+    {
+        return ($this->report['ok'] ?? false) && ($this->report['dry_run'] ?? false);
+    }
+
+    private function contentEffect(): string
+    {
+        $replaced = count($this->report['updated'] ?? []);
+
+        return match (true) {
+            ($this->data['conflicts'] ?? null) !== SiteImporter::OVERWRITE => 'The content is added next to yours. No page or post you have is changed.',
+            $replaced > 0 => trans_choice('{1}1 item on this website is replaced straight away.|[2,*]:count items on this website are replaced straight away.', $replaced).' What they had stays in their revision history.',
+            default => 'New content is added. Nothing you have is replaced.',
+        };
     }
 
     private function runImport(bool $dryRun): void
@@ -199,15 +341,16 @@ class ImportExport extends Page implements HasForms
                 'dry_run' => $dryRun,
                 'conflicts' => $data['conflicts'],
                 'design' => (bool) $data['design'],
+                'custom_css' => (bool) ($data['custom_css'] ?? false),
                 'settings' => (bool) $data['settings'],
             ]);
         } catch (ImportException $e) {
-            $this->report = ['ok' => false, 'dry_run' => $dryRun, 'errors' => $e->errors, 'warnings' => [], 'created' => [], 'reused' => [], 'renamed' => [], 'skipped' => []];
+            $this->report = ['ok' => false, 'dry_run' => $dryRun, 'errors' => $e->errors, 'warnings' => [], 'created' => [], 'reused' => [], 'renamed' => [], 'updated' => [], 'unchanged' => [], 'skipped' => []];
         }
 
         if (! $dryRun && $this->report['ok']) {
             Notification::make()->success()->title('Import finished')->send();
-            $this->form->fill(['conflicts' => $data['conflicts'], 'design' => false, 'settings' => false]);
+            $this->form->fill(['conflicts' => $data['conflicts'], 'design' => false, 'custom_css' => false, 'settings' => false]);
         }
     }
 

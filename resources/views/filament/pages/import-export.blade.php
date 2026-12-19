@@ -2,11 +2,11 @@
     /** @var \App\Filament\Pages\ImportExport $this */
     $exports = $this->exports();
     $report = $this->report;
-    $labels = ['pages' => 'pages', 'posts' => 'posts', 'sections' => 'reusable sections', 'forms' => 'forms', 'media' => 'media files', 'categories' => 'categories', 'tags' => 'tags', 'theme_presets' => 'theme presets', 'comments' => 'comments'];
+    $labels = ['pages' => 'pages', 'posts' => 'posts', 'sections' => 'reusable sections', 'forms' => 'forms', 'media' => 'media files', 'categories' => 'categories', 'tags' => 'tags', 'theme_presets' => 'theme presets', 'comments' => 'comments', 'app_roles' => 'app roles', 'collections' => 'collections', 'entries' => 'entries', 'automations' => 'automations'];
 @endphp
 
 <x-filament-panels::page>
-    <x-filament::section icon="heroicon-o-archive-box-arrow-down" heading="Export" description="A copy of your content to move to another Press by C website. Not a backup: it leaves out accounts and settings." collapsible>
+    <x-filament::section icon="heroicon-o-archive-box-arrow-down" heading="Export" description="All your content, or the pages you choose, as a file for another Press by C website." collapsible>
         <x-slot name="afterHeader">
             {{ $this->exportAction }}
         </x-slot>
@@ -28,56 +28,61 @@
         @endif
     </x-filament::section>
 
-    <x-filament::section icon="heroicon-o-arrow-up-tray" heading="Import" description="Add the content of an export to this website. Check the file first: nothing changes until you import." collapsible>
+    <x-filament::section icon="heroicon-o-arrow-up-tray" heading="Import" description="Add the content of an export to this website, or update the pages it already has." collapsible>
         <form wire:submit="checkImport" class="cp-transfer-form">
             {{ $this->form }}
 
+            @if ($report)
+                <div class="cp-report" data-state="{{ $report['ok'] ? 'ok' : 'failed' }}">
+                    <p class="cp-report-title">
+                        @if (! $report['ok'])
+                            <x-filament::icon icon="heroicon-m-x-circle" /> {{ $report['dry_run'] ? 'This file cannot be imported yet' : 'Nothing was imported' }}
+                        @elseif ($report['dry_run'])
+                            <x-filament::icon icon="heroicon-m-check-circle" /> Ready to import
+                        @else
+                            <x-filament::icon icon="heroicon-m-check-circle" /> Imported
+                        @endif
+                    </p>
+    
+                    @php($created = collect($report['created'] ?? [])->filter()->map(fn ($n, $k) => $n.' '.$labels[$k])->implode(', '))
+                    @php($reused = collect($report['reused'] ?? [])->filter()->map(fn ($n, $k) => $n.' '.$labels[$k])->implode(', '))
+                    @if ($report['ok'] && $created !== '')
+                        <p>{{ $report['dry_run'] ? 'Will add' : 'Added' }} {{ $created }}.</p>
+                    @endif
+                    @if ($report['ok'] && $reused !== '')
+                        <p>{{ $report['dry_run'] ? 'Will reuse' : 'Reused' }} {{ $reused }} already on this website.</p>
+                    @endif
+    
+                    @foreach ([
+                        'errors' => ['Problems to fix', 'danger'],
+                        'updated' => [$report['dry_run'] ? 'Will be replaced' : 'Replaced', 'warning'],
+                        'unchanged' => ['Already the same, left as they are', 'gray'],
+                        'renamed' => ['New addresses', 'warning'],
+                        'skipped' => ['Left out', 'gray'],
+                        'warnings' => ['Good to know', 'warning'],
+                    ] as $key => [$heading, $tone])
+                        @if (! empty($report[$key]))
+                            <details class="cp-report-group" data-tone="{{ $tone }}" @if ($key === 'errors') open @endif>
+                                <summary>{{ $heading }} ({{ count($report[$key]) }})</summary>
+                                <ul>
+                                    @foreach ($report[$key] as $from => $line)
+                                        <li>{{ $key === 'renamed' ? $from.' → '.$line : $line }}</li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
+
             <div class="cp-transfer-actions">
-                <x-filament::button type="submit" color="gray" icon="heroicon-m-magnifying-glass" wire:target="checkImport,data.file">Check file</x-filament::button>
+                <x-filament::button type="submit" :color="$this->readyToImport() ? 'gray' : 'primary'" icon="heroicon-m-magnifying-glass" wire:target="checkImport,data.file">Check file</x-filament::button>
                 {{ $this->importAction }}
+                <p class="cp-transfer-hint">
+                    {{ $this->readyToImport() ? 'Checked. Read the report, then import.' : 'Checking changes nothing. You can import once the check succeeds.' }}
+                </p>
             </div>
         </form>
-
-        @if ($report)
-            <div class="cp-report" data-state="{{ $report['ok'] ? 'ok' : 'failed' }}">
-                <p class="cp-report-title">
-                    @if (! $report['ok'])
-                        <x-filament::icon icon="heroicon-m-x-circle" /> {{ $report['dry_run'] ? 'This file cannot be imported yet' : 'Nothing was imported' }}
-                    @elseif ($report['dry_run'])
-                        <x-filament::icon icon="heroicon-m-check-circle" /> Ready to import
-                    @else
-                        <x-filament::icon icon="heroicon-m-check-circle" /> Imported
-                    @endif
-                </p>
-
-                @php($created = collect($report['created'] ?? [])->filter()->map(fn ($n, $k) => $n.' '.$labels[$k])->implode(', '))
-                @php($reused = collect($report['reused'] ?? [])->filter()->map(fn ($n, $k) => $n.' '.$labels[$k])->implode(', '))
-                @if ($report['ok'] && $created !== '')
-                    <p>{{ $report['dry_run'] ? 'Will add' : 'Added' }} {{ $created }}.</p>
-                @endif
-                @if ($report['ok'] && $reused !== '')
-                    <p>{{ $report['dry_run'] ? 'Will reuse' : 'Reused' }} {{ $reused }} already on this website.</p>
-                @endif
-
-                @foreach ([
-                    'errors' => ['Problems to fix', 'danger'],
-                    'renamed' => ['New addresses', 'warning'],
-                    'skipped' => ['Left out', 'gray'],
-                    'warnings' => ['Good to know', 'warning'],
-                ] as $key => [$heading, $tone])
-                    @if (! empty($report[$key]))
-                        <details class="cp-report-group" data-tone="{{ $tone }}" @if ($key === 'errors') open @endif>
-                            <summary>{{ $heading }} ({{ count($report[$key]) }})</summary>
-                            <ul>
-                                @foreach ($report[$key] as $from => $line)
-                                    <li>{{ $key === 'renamed' ? $from.' → '.$line : $line }}</li>
-                                @endforeach
-                            </ul>
-                        </details>
-                    @endif
-                @endforeach
-            </div>
-        @endif
     </x-filament::section>
 
 </x-filament-panels::page>

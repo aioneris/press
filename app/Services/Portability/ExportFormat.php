@@ -15,6 +15,13 @@ use App\Services\Website\Homepage;
  *   before comments existed still import);
  * - media/{id}.{ext}: the media files, when they were included.
  *
+ * An export of chosen parts is the same archive with only those and what
+ * they use, and "linked": the addresses of pages, posts and categories they
+ * point at that are not in the file.
+ *
+ * App roles, automations (which arrive switched off) and the access rules of collections travel too, but never the
+ * members, their records or the files in those.
+ *
  * It is a copy of website content, not a backup of the application:
  * accounts, passwords, API keys, payment settings, form submissions,
  * commenters' email and IP addresses,
@@ -26,6 +33,19 @@ final class ExportFormat
     public const FORMAT = 'press-by-c-export';
 
     public const VERSION = 1;
+
+    /**
+     * Files with collections, which an older Press would lose without saying
+     * so. Others keep version 1, so older websites can still read them.
+     */
+    public const VERSION_WITH_COLLECTIONS = 2;
+
+    /**
+     * Files with parts of an app: roles, access rules, links between entries
+     * or screens for members. A website that does not know those could show
+     * to everyone what was meant for some.
+     */
+    public const VERSION_WITH_APPS = 3;
 
     public const MANIFEST = 'manifest.json';
 
@@ -59,6 +79,8 @@ final class ExportFormat
         'features.newsletter',
         'features.contact_forms',
         'features.comments',
+        'features.collections',
+        'features.apps',
         'features.public_search',
         'features.dark_mode',
         AnalyticsIntegrations::CONSENT_REQUIRED,
@@ -73,6 +95,8 @@ final class ExportFormat
         'features.newsletter',
         'features.contact_forms',
         'features.comments',
+        'features.collections',
+        'features.apps',
         'features.public_search',
         'features.dark_mode',
         AnalyticsIntegrations::CONSENT_REQUIRED,
@@ -96,6 +120,9 @@ final class ExportFormat
         'tag_ids' => 'tag',
         'post_ids' => 'post',
         'section_id' => 'section',
+        'layout_section_id' => 'section',
+        'collection_id' => 'collection',
+        'entry_ids' => 'entry',
         'plan_ids' => 'plan',
     ];
 

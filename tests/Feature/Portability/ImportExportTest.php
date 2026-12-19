@@ -1,8 +1,11 @@
 <?php
 
 use App\Enums\CommentStatus;
+use App\Enums\MediaVisibility;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\ContentCollection;
+use App\Models\Entry;
 use App\Models\Form;
 use App\Models\FormSubmission;
 use App\Models\Media;
@@ -11,10 +14,12 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\ReusableSection;
 use App\Models\Setting;
+use App\Services\Collections\Collections;
 use App\Services\Content\ContentDraftService;
 use App\Services\Content\ContentPublisher;
 use App\Services\Content\ReusableSections;
 use App\Services\Design\SiteDesignService;
+use App\Services\Media\MediaUploader;
 use App\Services\Portability\ExportFormat;
 use App\Services\Portability\ImportException;
 use App\Services\Portability\SiteExporter;
@@ -23,7 +28,9 @@ use App\Services\Website\Homepage;
 use App\Templates\StarterTemplates;
 use App\Templates\TemplateInstaller;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -39,9 +46,9 @@ afterEach(function () {
     }
 });
 
-function exportSite(bool $withMedia = true): string
+function exportSite(bool $withMedia = true, ?array $only = null): string
 {
-    $path = app(SiteExporter::class)->export(test()->admin, $withMedia);
+    $path = app(SiteExporter::class)->export(test()->admin, $withMedia, $only);
     $GLOBALS['portability_files'][] = $path;
 
     return $path;
@@ -87,7 +94,7 @@ function readArchive(string $path): array
 function wipeWebsite(): void
 {
     // Children before parents: SQLite cannot pause foreign keys inside the test transaction.
-    foreach (['comments', 'media_references', 'audit_events', 'preview_tokens', 'design_preview_tokens', 'category_post', 'post_tag', 'content_plan', 'search_documents', 'redirects', 'page_views', 'pages', 'posts', 'reusable_sections', 'site_designs', 'design_versions', 'theme_presets', 'content_versions', 'form_submissions', 'forms', 'media', 'categories', 'tags'] as $table) {
+    foreach (['comments', 'entry_values', 'collection_links', 'app_records', 'media_references', 'audit_events', 'preview_tokens', 'design_preview_tokens', 'category_post', 'post_tag', 'content_plan', 'search_documents', 'redirects', 'page_views', 'pages', 'posts', 'entries', 'content_collections', 'collection_schemas', 'reusable_sections', 'app_roles', 'site_designs', 'design_versions', 'theme_presets', 'content_versions', 'form_submissions', 'forms', 'media', 'categories', 'tags'] as $table) {
         DB::table($table)->delete();
     }
 
@@ -449,3 +456,266 @@ test('comments on a post left out of an import are skipped', function () {
         ->and($report['created']['comments'])->toBe(0)
         ->and(Comment::query()->count())->toBe(1);
 });
+
+/** Save and publish a change to the page at this address. */
+function editPage(string $slug, array $changes, bool $publish = true): Page
+{
+    $page = Page::query()->where('published_slug', $slug)->sole();
+    $drafts = app(ContentDraftService::class);
+    $drafts->saveDraft(test()->admin, $page, [...$drafts->inputFromSnapshot($page->draftVersion->content), ...$changes], $page->lock_version, 'Edited');
+
+    if ($publish) {
+        app(ContentPublisher::class)->publish(test()->admin, $page->fresh());
+    }
+
+    return $page->fresh();
+}
+
+test('an export of chosen pages holds only those and what they use', function () {
+    app(TemplateInstaller::class)->install($this->admin, app(StarterTemplates::class)->get('corporate'));
+    $contact = Page::query()->where('published_slug', 'contact')->sole();
+
+    [, $content] = readArchive(exportSite(only: ['pages' => [$contact->id]]));
+
+    expect(array_column($content['pages'], 'id'))->toBe([$contact->id])
+        ->and($content['forms'])->toHaveCount(1)
+        ->and($content['posts'])->toBe([])
+        ->and($content['comments'])->toBe([])
+        ->and($content['settings'])->toBe([])
+        ->and($content['design'])->toBe(['published' => null, 'draft' => null])
+        ->and(count($content['media']))->toBeLessThan(Media::query()->count());
+});
+
+test('overwriting updates the page in place, live, and keeps what it had in its history', function () {
+    app(TemplateInstaller::class)->install($this->admin, app(StarterTemplates::class)->get('corporate'));
+    $about = editPage('about', ['title' => 'About, updated']);
+    $contact = Page::query()->where('published_slug', 'contact')->sole();
+    $path = exportSite(only: ['pages' => [$about->id, $contact->id]]);
+
+    // The other copy of the website still has the old text.
+    $old = editPage('about', ['title' => 'About, old']);
+    $counts = fn () => [Page::query()->count(), Form::query()->count(), ReusableSection::query()->count(), Media::query()->count()];
+    $before = $counts();
+
+    $check = importSite($path, ['conflicts' => SiteImporter::OVERWRITE, 'dry_run' => true]);
+    expect($check['updated'])->toBe(['Page “About, updated” (/about)'])
+        ->and($old->fresh()->published_version_id)->toBe($old->published_version_id);
+
+    $report = importSite($path, ['conflicts' => SiteImporter::OVERWRITE]);
+    $now = $old->fresh();
+
+    expect($report['ok'])->toBeTrue()
+        ->and($report['updated'])->toBe(['Page “About, updated” (/about)'])
+        ->and($report['unchanged'])->toHaveCount(1)
+        ->and($report['renamed'])->toBe([])
+        ->and($counts())->toBe($before)
+        ->and($now->publishedVersion->get('title'))->toBe('About, updated')
+        ->and($now->isLive())->toBeTrue()
+        ->and($now->versions()->whereKey($old->published_version_id)->exists())->toBeTrue();
+    $this->get('/about')->assertOk()->assertSee('About, updated');
+
+    // Importing the same file again changes nothing.
+    $again = importSite($path, ['conflicts' => SiteImporter::OVERWRITE]);
+    expect($again['updated'])->toBe([])
+        ->and($again['unchanged'])->toHaveCount(2)
+        ->and($old->fresh()->published_version_id)->toBe($now->published_version_id);
+});
+
+test('overwriting with a draft does not take a live page offline', function () {
+    app(TemplateInstaller::class)->install($this->admin, app(StarterTemplates::class)->get('corporate'));
+    $about = editPage('about', ['title' => 'Next about'], publish: false);
+    [$manifest, $content] = readArchive(exportSite(only: ['pages' => [$about->id]]));
+    $content['pages'][0]['published'] = null;
+    editPage('about', ['title' => 'Live about']);
+
+    importSite(archiveWith(['manifest.json' => json_encode($manifest), 'content.json' => json_encode($content)]), ['conflicts' => SiteImporter::OVERWRITE]);
+
+    expect($about->fresh()->publishedVersion->get('title'))->toBe('Live about')
+        ->and($about->fresh()->draftVersion->get('title'))->toBe('Next about');
+});
+
+test('overwriting leaves a page in the trash alone and adds pages this site does not have', function () {
+    app(TemplateInstaller::class)->install($this->admin, app(StarterTemplates::class)->get('corporate'));
+    $about = Page::query()->where('published_slug', 'about')->sole();
+    $contact = Page::query()->where('published_slug', 'contact')->sole();
+    $path = exportSite(only: ['pages' => [$about->id, $contact->id]]);
+    $about->delete();
+    DB::table('pages')->where('id', $contact->id)->update(['published_slug' => 'elsewhere', 'draft_slug' => 'elsewhere']);
+
+    $report = importSite($path, ['conflicts' => SiteImporter::OVERWRITE]);
+
+    expect($report['skipped'])->toHaveCount(1)
+        ->and($report['skipped'][0])->toContain('in the trash')
+        ->and($about->fresh()->trashed())->toBeTrue()
+        ->and($report['created']['pages'])->toBe(1);
+});
+
+test('a protected page keeps the password it has here when it is overwritten', function () {
+    $page = app(ContentDraftService::class)->create($this->admin, Page::class, ['title' => 'Members', 'slug' => 'members-only', 'visibility' => 'password', 'password' => 'hunter22', 'blocks' => [['type' => 'rich_text', 'data' => ['content' => richText('Hello')]]]]);
+    app(ContentPublisher::class)->publish($this->admin, $page);
+    $path = exportSite(only: ['pages' => [$page->id]]);
+    editPage('members-only', ['title' => 'Old members']);
+    $hash = $page->fresh()->publishedVersion->get('password_hash');
+
+    $report = importSite($path, ['conflicts' => SiteImporter::OVERWRITE]);
+
+    expect($report['warnings'])->toBe([])
+        ->and($page->fresh()->publishedVersion->get('title'))->toBe('Members')
+        ->and($page->fresh()->publishedVersion->get('password_hash'))->toBe($hash)->not->toBeNull();
+});
+
+test('the design and settings can be exported without the pages they link to', function () {
+    app(TemplateInstaller::class)->install($this->admin, app(StarterTemplates::class)->get('corporate'));
+    $designs = app(SiteDesignService::class);
+    $live = $designs->published();
+    $home = app(Homepage::class)->configuredId();
+    $path = exportSite(only: ['design' => true, 'settings' => true]);
+    [, $content] = readArchive($path);
+
+    expect($content['pages'])->toBe([])
+        ->and($content['linked']['page'])->not->toBe([])
+        ->and($content['design']['published'])->not->toBeNull()
+        ->and($content['settings'])->not->toBe([]);
+
+    // On the other copy the same pages have other IDs.
+    $content = json_decode(str_replace('"id":'.$home.',', '"id":9999,', json_encode($content)), true);
+    array_walk_recursive($content, function (&$value, $key) use ($home) {
+        if ($key === 'target' && $value === $home) {
+            $value = 9999;
+        }
+    });
+    $content['settings'][Homepage::SETTING]['value'] = '9999';
+    [$manifest] = readArchive($path);
+    $moved = archiveWith(['manifest.json' => json_encode($manifest), 'content.json' => json_encode($content)]);
+
+    expect(implode("\n", importSite($moved, ['conflicts' => SiteImporter::OVERWRITE])['warnings']))
+        ->toContain('also has the design')->toContain('also has public settings');
+
+    $report = importSite($moved, ['conflicts' => SiteImporter::OVERWRITE, 'design' => true, 'settings' => true]);
+
+    expect($report['warnings'])->toBe([])
+        ->and($designs->published()['menus'])->toEqual($live['menus'])
+        ->and(app(Homepage::class)->configuredId())->toBe($home);
+});
+
+test('the website custom CSS is replaced when asked, and never the admin one', function () {
+    $designs = app(SiteDesignService::class);
+    $save = function (array $css) use ($designs) {
+        $designs->saveDraft($this->admin, [...$designs->draft(), 'custom_css' => $css], $designs->state()->lock_version, 'test');
+        $designs->publish($this->admin, $designs->state()->lock_version);
+    };
+    $save(['website' => '.theirs { color: blue; }', 'admin' => '.fi-main { display: none; }']);
+    $path = exportSite(only: ['design' => true]);
+    $save(['website' => '.mine { color: red; }', 'admin' => '.fi-topbar { outline: 0; }']);
+
+    importSite($path, ['design' => true, 'custom_css' => true]);
+
+    expect($designs->published()['custom_css'])->toBe(['website' => '.theirs { color: blue; }', 'admin' => '.fi-topbar { outline: 0; }']);
+});
+
+test('the command line exports chosen pages and overwrites with them', function () {
+    app(TemplateInstaller::class)->install($this->admin, app(StarterTemplates::class)->get('corporate'));
+    $path = sys_get_temp_dir().'/cp-cli-'.uniqid().'.zip';
+    $GLOBALS['portability_files'][] = $path;
+    $export = fn (array $options) => $this->artisan('cms:export', ['path' => $path, '--user' => $this->admin->email, ...$options]);
+
+    $export(['--pages' => 'nowhere'])->expectsOutputToContain('No page has that address')->assertFailed();
+    $export(['--pages' => 'about, contact', '--design' => true])->assertSuccessful();
+    [, $content] = readArchive($path);
+    expect($content['pages'])->toHaveCount(2)->and($content['design']['published'])->not->toBeNull()->and($content['settings'])->toBe([]);
+
+    editPage('about', ['title' => 'Old about']);
+    $import = ['path' => $path, '--user' => $this->admin->email, '--overwrite' => true];
+    $this->artisan('cms:import', [...$import, '--skip-existing' => true])->assertFailed();
+    $this->artisan('cms:import', $import)->expectsOutputToContain('Replaced: Page')->expectsOutputToContain('Already the same: 1')->assertSuccessful();
+});
+
+test('collections move with their fields, layout, entries and files', function () {
+    $homes = propertyCollection(['fields' => [
+        ['label' => 'Price', 'type' => 'money', 'currency' => 'USD', 'filterable' => true],
+        ['label' => 'Photo', 'type' => 'image'],
+        ['label' => 'Old note', 'type' => 'text'],
+    ]]);
+    $photo = app(MediaUploader::class)->upload($this->admin, UploadedFile::fake()->image('home.jpg', 600, 400), MediaVisibility::Public, 'Home');
+    publishContent(Entry::class, entryInput($homes, 'Villa', ['price' => 25000000, 'photo' => $photo->id, 'old_note' => 'typed before'], ['visibility' => 'public']), $this->admin);
+    app(ContentDraftService::class)->create($this->admin, Entry::class, entryInput($homes, 'Draft home'));
+    $homes = app(Collections::class)->update($this->admin, $homes, [...$homes->only(['name', 'singular', 'path']), 'fields' => array_slice($homes->fields(), 0, 2)]);
+    $layout = app(Collections::class)->ensureLayout($this->admin, $homes);
+    app(ReusableSections::class)->publish($this->admin, $layout, $layout->lock_version);
+    $page = publishContent(Page::class, pageInput(['slug' => 'homes', 'blocks' => [['type' => 'collection_list', 'data' => ['collection' => 'properties', 'field_keys' => ['price']]]]]), $this->admin);
+
+    $path = exportSite();
+    [$manifest, $content] = readArchive($path);
+    expect($manifest['version'])->toBe(ExportFormat::VERSION_WITH_COLLECTIONS)
+        ->and($content['entries'])->toHaveCount(2)
+        ->and(json_encode($content))->not->toContain('typed before');
+
+    // Only a page: its list's collection comes along, without the entries.
+    [, $chosen] = readArchive(exportSite(only: ['pages' => [$page->id]]));
+    expect(array_column($chosen['collections'], 'key'))->toBe(['properties'])->and($chosen['entries'])->toBe([])->and($chosen['sections'])->toHaveCount(1);
+    // The collection: its entries and their files too.
+    [, $chosen] = readArchive(exportSite(only: ['collections' => [$homes->id]]));
+    expect($chosen['entries'])->toHaveCount(2)->and($chosen['media'])->toHaveCount(1)->and($chosen['pages'])->toBe([]);
+
+    wipeWebsite();
+    $trial = importSite($path, ['dry_run' => true]);
+    expect($trial['created'])->toMatchArray(['collections' => 1, 'entries' => 2])->and(ContentCollection::query()->count())->toBe(0);
+
+    $report = importSite($path);
+    expect($report['warnings'])->toBe([])->and($report['skipped'])->toBe([])
+        ->and($report['created'])->toMatchArray(['collections' => 1, 'entries' => 2, 'pages' => 1, 'sections' => 1, 'media' => 1]);
+
+    $villa = Entry::query()->where('published_slug', 'villa')->sole();
+    expect($villa->publishedVersion->get('values'))->toBe(['price' => 25000000, 'photo' => Media::query()->sole()->id])
+        ->and(ContentCollection::query()->sole()->layout_section_id)->toBe(ReusableSection::query()->sole()->id)
+        ->and(Entry::query()->whereNull('published_version_id')->count())->toBe(1);
+    $this->get('/directory/properties/villa')->assertOk();
+    expect($this->get('/homes')->inertiaProps('page.blocks.0.data.total'))->toBe(1);
+
+    // Again: the collection is reused, and entries are renamed, skipped or replaced.
+    $renamed = importSite($path, ['dry_run' => true]);
+    expect($renamed['renamed'])->toHaveKey('/directory/properties/villa', '/directory/properties/villa-2')->and($renamed['reused']['collections'])->toBe(1);
+    $skipped = importSite($path, ['conflicts' => SiteImporter::SKIP, 'dry_run' => true]);
+    expect($skipped['created']['entries'])->toBe(0)->and($skipped['skipped'])->toContain('Property “Villa” (/directory/properties/villa)');
+    $same = importSite($path, ['conflicts' => SiteImporter::OVERWRITE]);
+    expect($same['updated'])->toBe([])->and(Entry::query()->count())->toBe(2)->and($villa->fresh()->published_version_id)->toBe($villa->published_version_id);
+
+    // Overwriting brings back the file's values.
+    $drafts = app(ContentDraftService::class);
+    $drafts->saveDraft($this->admin, $villa->fresh(), ['values' => ['price' => 1]] + $drafts->inputFromSnapshot($villa->draftVersion->content), $villa->fresh()->lock_version);
+    app(ContentPublisher::class)->publish($this->admin, $villa->fresh());
+    $over = importSite($path, ['conflicts' => SiteImporter::OVERWRITE]);
+    expect($over['updated'])->toBe(['Property “Villa” (/directory/properties/villa)'])
+        ->and($villa->fresh()->publishedVersion->get('values')['price'])->toBe(25000000);
+});
+
+test('entries only bring values for fields the collection has here', function () {
+    $homes = propertyCollection(['fields' => [['label' => 'Price', 'type' => 'money', 'currency' => 'USD'], ['label' => 'Beds', 'type' => 'number']]]);
+    publishContent(Entry::class, entryInput($homes, 'Villa', ['price' => 100, 'beds' => 3]), $this->admin);
+    $path = exportSite();
+
+    wipeWebsite();
+    propertyCollection(['name' => 'My homes', 'fields' => [['label' => 'Price', 'type' => 'money', 'currency' => 'USD']]]);
+    ContentCollection::query()->update(['key' => 'properties']);
+    $report = importSite($path);
+
+    expect(ContentCollection::query()->sole()->name)->toBe('My homes')
+        ->and(Entry::query()->sole()->publishedVersion->get('values'))->toBe(['price' => 100])
+        ->and(implode(' ', $report['warnings']))->toContain('without some of the fields');
+});
+
+test('a website without collections still writes files older versions can read', function () {
+    publishContent(Page::class, pageInput(), $this->admin);
+    [$manifest, $content] = readArchive(exportSite());
+    expect($manifest['version'])->toBe(1);
+
+    // And files from before collections have no such groups at all.
+    unset($content['collections'], $content['entries']);
+    wipeWebsite();
+    $report = importSite(archiveWith(['manifest.json' => json_encode($manifest), 'content.json' => json_encode($content)]));
+    expect($report['ok'])->toBeTrue()->and($report['created']['pages'])->toBe(1);
+});
+
+test('a file made by a newer version is refused', function () {
+    importSite(archiveWith(['manifest.json' => json_encode(['format' => ExportFormat::FORMAT, 'version' => 4]), 'content.json' => '{}']));
+})->throws(ImportException::class);

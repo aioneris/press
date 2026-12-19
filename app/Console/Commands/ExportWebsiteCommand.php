@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Page;
 use App\Models\User;
 use App\Services\Portability\SiteExporter;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 
 /**
  * Export the website to a file from the command line, for sites too large
@@ -15,6 +17,9 @@ class ExportWebsiteCommand extends Command
     protected $signature = 'cms:export
         {path : Where to write the export (.zip)}
         {--user= : Email address of the super admin the export is made as}
+        {--pages= : Only these pages, by address and separated by commas: privacy,terms or docs/* or * for every page}
+        {--design : Only the design, or the design with the pages of --pages}
+        {--settings : Only the public settings, or those with the pages of --pages}
         {--without-media : Leave the media files out}';
 
     protected $description = 'Export pages, posts, media and design to a file another Press by C website can import';
@@ -37,7 +42,26 @@ class ExportWebsiteCommand extends Command
             return self::FAILURE;
         }
 
-        $temp = $exporter->export($user, ! $this->option('without-media'));
+        $parts = ['design' => (bool) $this->option('design'), 'settings' => (bool) $this->option('settings')];
+        $only = in_array(true, $parts, true) ? $parts : null;
+
+        if (filled($this->option('pages'))) {
+            $wanted = array_map(fn (string $address) => trim($address, " /\t"), explode(',', (string) $this->option('pages')));
+            $ids = Page::query()->get(['id', 'published_slug', 'draft_slug'])
+                ->filter(fn (Page $page) => Str::is($wanted, (string) ($page->published_slug ?? $page->draft_slug)))
+                ->pluck('id')->values()->all();
+
+            if ($ids === []) {
+                $this->error('No page has that address.');
+
+                return self::FAILURE;
+            }
+
+            $only = ['pages' => $ids, ...$parts];
+            $this->line(count($ids).' pages.');
+        }
+
+        $temp = $exporter->export($user, ! $this->option('without-media'), $only);
 
         if (! @copy($temp, $path)) {
             @unlink($temp);

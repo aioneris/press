@@ -1,10 +1,14 @@
 <?php
 
 use App\Filament\Pages\ImportExport;
+use App\Filament\Resources\PageResource\Pages\ListPages;
 use App\Http\Middleware\LimitTemporaryUploads;
 use App\Jobs\ExportWebsite;
 use App\Models\Page;
+use App\Services\Content\ContentDraftService;
+use App\Services\Content\ContentPublisher;
 use App\Services\Portability\SiteExporter;
+use App\Services\Portability\SiteImporter;
 use App\Templates\StarterTemplates;
 use App\Templates\TemplateInstaller;
 use Filament\Facades\Filament;
@@ -120,3 +124,54 @@ test('only super admins get the larger upload ceiling that website imports need'
     'administrator' => ['administrator', false],
     'editor' => ['editor', false],
 ]);
+
+test('chosen pages are exported, and replace the ones here when uploaded', function () {
+    $this->actingAs($this->admin);
+    app(TemplateInstaller::class)->install($this->admin, app(StarterTemplates::class)->get('portfolio'));
+    $about = Page::query()->where('published_slug', 'about')->sole();
+
+    $screen = Livewire::test(ImportExport::class)
+        ->callAction('export', ['what' => 'chosen', 'parts' => ['pages', 'design'], 'pages' => [$about->id], 'with_media' => true])
+        ->assertHasNoActionErrors()->assertNotified();
+    $name = $screen->instance()->exports()[0]['name'];
+    expect($name)->toStartWith('press-by-c-pages-');
+
+    $file = UploadedFile::fake()->createWithContent('pages.zip', Storage::disk('local')->get('exports/'.$name));
+    $pages = Page::query()->count();
+    $drafts = app(ContentDraftService::class);
+    $drafts->saveDraft($this->admin, $about, [...$drafts->inputFromSnapshot($about->draftVersion->content), 'title' => 'Old about'], $about->lock_version);
+    app(ContentPublisher::class)->publish($this->admin, $about->fresh());
+
+    Livewire::test(ImportExport::class)
+        // The default, so an import never leaves "about-2" copies behind unasked.
+        ->assertSchemaStateSet(['conflicts' => SiteImporter::OVERWRITE])
+        ->fillForm(['file' => $file])
+        ->call('checkImport')
+        ->assertSee('Will be replaced')
+        ->assertSee('also has the design')
+        ->callAction('import')->assertNotified('Import finished');
+
+    expect(Page::query()->count())->toBe($pages)
+        ->and($about->fresh()->publishedVersion->get('title'))->not->toBe('Old about');
+});
+
+test('pages are exported from the list by people who may export', function () {
+    $this->actingAs($this->admin);
+    app(TemplateInstaller::class)->install($this->admin, app(StarterTemplates::class)->get('portfolio'));
+    $about = Page::query()->where('published_slug', 'about')->get();
+
+    Livewire::test(ListPages::class)->searchTable('abou')->assertCanSeeTableRecords($about);
+    Livewire::test(ListPages::class)->callTableBulkAction('export', $about)->assertNotified();
+    expect(Livewire::test(ImportExport::class)->instance()->exports())->toHaveCount(1);
+
+    $this->actingAs(cmsUser('administrator'));
+    Livewire::test(ListPages::class)->assertTableBulkActionHidden('export');
+});
+
+test('the profile opens inside the admin, and the logo leads to the website', function () {
+    $this->actingAs($this->admin)->get('/admin/profile')->assertOk()
+        ->assertSee('fi-sidebar', false)->assertDontSee('fi-simple-layout', false)
+        ->assertSee('Your details');
+
+    expect(Filament::getPanel('admin')->getHomeUrl())->toBe(url('/'));
+});

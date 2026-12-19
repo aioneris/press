@@ -18,7 +18,9 @@ class ImportWebsiteCommand extends Command
         {--user= : Email address of the super admin the import is made as}
         {--dry-run : Check the file and report, without changing anything}
         {--skip-existing : Leave out pages and posts whose address is taken (default: give them a new address)}
+        {--overwrite : Replace pages and posts whose address is taken; what they had stays in their history}
         {--design : Replace the design}
+        {--custom-css : With --design, replace the website’s custom CSS too}
         {--settings : Replace public settings}';
 
     protected $description = 'Import a Press by C export file (use --dry-run first)';
@@ -33,11 +35,22 @@ class ImportWebsiteCommand extends Command
             return self::FAILURE;
         }
 
+        if ($this->option('overwrite') && $this->option('skip-existing')) {
+            $this->error('Use --overwrite or --skip-existing, not both.');
+
+            return self::FAILURE;
+        }
+
         try {
             $report = $importer->import($user, (string) $this->argument('path'), [
                 'dry_run' => (bool) $this->option('dry-run'),
-                'conflicts' => $this->option('skip-existing') ? SiteImporter::SKIP : SiteImporter::RENAME,
+                'conflicts' => match (true) {
+                    (bool) $this->option('overwrite') => SiteImporter::OVERWRITE,
+                    (bool) $this->option('skip-existing') => SiteImporter::SKIP,
+                    default => SiteImporter::RENAME,
+                },
                 'design' => (bool) $this->option('design'),
+                'custom_css' => (bool) $this->option('custom-css'),
                 'settings' => (bool) $this->option('settings'),
             ]);
         } catch (ImportException $e) {
@@ -53,6 +66,14 @@ class ImportWebsiteCommand extends Command
 
         foreach ($report['renamed'] as $from => $to) {
             $this->line("  New address: {$from} → {$to}");
+        }
+
+        foreach ($report['updated'] as $line) {
+            $this->line(($report['dry_run'] ? '  Would replace: ' : '  Replaced: ').$line);
+        }
+
+        if ($report['unchanged'] !== []) {
+            $this->line('  Already the same: '.count($report['unchanged']));
         }
 
         foreach ($report['skipped'] as $line) {

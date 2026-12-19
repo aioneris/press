@@ -22,7 +22,7 @@ class ExportWebsite implements ShouldQueue
 
     public const DIRECTORY = 'exports';
 
-    public const FILE_PATTERN = '/^press-by-c-export-\d{4}-\d{2}-\d{2}-\d{6}-[a-z0-9]{8}\.zip$/';
+    public const FILE_PATTERN = '/^press-by-c-(?:export|pages)-\d{4}-\d{2}-\d{2}-\d{6}-[a-z0-9]{8}\.zip$/';
 
     public const KEEP_DAYS = 7;
 
@@ -30,7 +30,10 @@ class ExportWebsite implements ShouldQueue
 
     public int $timeout = 1800;
 
-    public function __construct(public readonly int $userId, public readonly bool $withMedia = true) {}
+    /**
+     * @param  array{pages?: list<int>, posts?: list<int>, collections?: list<int>, design?: bool, settings?: bool}|null  $only  What to export; the whole website when null.
+     */
+    public function __construct(public readonly int $userId, public readonly bool $withMedia = true, public readonly ?array $only = null) {}
 
     public function handle(SiteExporter $exporter): void
     {
@@ -40,10 +43,10 @@ class ExportWebsite implements ShouldQueue
             return;
         }
 
-        $path = $exporter->export($user, $this->withMedia);
+        $path = $exporter->export($user, $this->withMedia, $this->only);
 
         try {
-            $name = 'press-by-c-export-'.now()->format('Y-m-d-His').'-'.Str::lower(Str::random(8)).'.zip';
+            $name = 'press-by-c-'.($this->only === null ? 'export' : 'pages').'-'.now()->format('Y-m-d-His').'-'.Str::lower(Str::random(8)).'.zip';
             $stream = fopen($path, 'rb');
             Storage::disk(self::DISK)->writeStream(self::DIRECTORY.'/'.$name, $stream);
 

@@ -3,7 +3,10 @@
 namespace App\Services\Portability;
 
 use App\Enums\CommentStatus;
+use App\Models\ContentCollection;
 use App\Models\Form;
+use App\Services\Automations\Automations;
+use App\Services\Collections\EntryFields;
 use App\Services\Comments\Comments;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -164,7 +167,7 @@ final class ExportArchive
             throw new ImportException(['The export does not say which format version it uses.']);
         }
 
-        if ($version > ExportFormat::VERSION) {
+        if ($version > ExportFormat::VERSION_WITH_APPS) {
             throw new ImportException(["This export was made by a newer version of Press by C (format {$version}). Update this website, then import it again."]);
         }
     }
@@ -201,6 +204,7 @@ final class ExportArchive
             'media.*.alt_text' => ['nullable', 'string', 'max:1000'],
             'media.*.caption' => ['nullable', 'string', 'max:2000'],
             'media.*.visibility' => ['required', Rule::in(['public', 'private'])],
+            'media.*.awaits_approval' => ['sometimes', 'boolean'],
             'media.*.checksum' => ['nullable', 'string', 'size:64'],
             'media.*.file' => ['nullable', 'string', 'regex:'.ExportFormat::ENTRY_PATTERN],
             'forms' => ['present', 'array', 'list'],
@@ -227,8 +231,39 @@ final class ExportArchive
             'comments.*.body' => ['required', 'string', 'max:'.Comments::MAX_LENGTH],
             'comments.*.status' => ['required', Rule::in([CommentStatus::Approved->value, CommentStatus::Pending->value])],
             'comments.*.created_at' => ['nullable', 'date'],
+            'linked' => ['sometimes', 'array:page,post,category,entry'],
+            'linked.*' => ['array', 'list'],
+            'linked.*.*.id' => ['required', 'integer', 'min:1'],
+            'linked.*.*.slug' => ['required', 'string', 'max:255'],
+            'linked.entry.*.collection' => ['required', 'string', 'max:40'],
+            'app_roles' => ['sometimes', 'array', 'list', 'max:200'],
+            'app_roles.*.key' => ['required', 'string', 'distinct', 'regex:/^[a-z][a-z0-9_]{0,39}$/'],
+            'app_roles.*.name' => ['required', 'string', 'max:80'],
+            'app_roles.*.description' => ['nullable', 'string', 'max:255'],
+            'app_roles.*.joinable' => ['required', 'boolean'],
             ...$versioned('pages'),
             'pages.*.archived' => ['boolean'],
+            'collections' => ['sometimes', 'array', 'list'],
+            'collections.*.id' => ['required', 'integer', 'min:1', 'distinct'],
+            'collections.*.key' => ['required', 'string', 'distinct', 'regex:'.EntryFields::KEY_PATTERN],
+            'collections.*.name' => ['required', 'string', 'max:80'],
+            'collections.*.singular' => ['required', 'string', 'max:80'],
+            'collections.*.description' => ['nullable', 'string', 'max:255'],
+            'collections.*.path' => ['nullable', 'string', 'max:120'],
+            'collections.*.layout_section_id' => ['nullable', 'integer', 'min:1'],
+            'collections.*.fields' => ['present', 'array', 'list'],
+            'collections.*.kind' => ['sometimes', Rule::in([ContentCollection::KIND_CONTENT, ContentCollection::KIND_RECORD])],
+            'collections.*.app' => ['sometimes', 'array'],
+            'automations' => ['sometimes', 'array', 'list', 'max:'.Automations::MAX],
+            'automations.*.key' => ['required', 'string', 'distinct', 'regex:/^[0-9a-z]{26}$/i'],
+            'automations.*.name' => ['required', 'string', 'max:120'],
+            'automations.*.collection' => ['required', 'string', 'regex:'.EntryFields::KEY_PATTERN],
+            'automations.*.definition' => ['required', 'array:trigger,conditions,actions'],
+            'automations.*.definition.actions' => ['required', 'array', 'list'],
+            'automations.*.definition.actions.*' => ['array'],
+            ...(isset($this->content['entries']) ? $versioned('entries') : []),
+            'entries.*.collection_id' => ['required', 'integer', 'min:1'],
+            'entries.*.archived' => ['boolean'],
             'theme_presets' => ['present', 'array', 'list'],
             'theme_presets.*.name' => ['required', 'string', 'max:60'],
             'theme_presets.*.theme' => ['required', 'array'],
@@ -244,8 +279,8 @@ final class ExportArchive
             ));
         }
 
-        foreach (['pages', 'posts'] as $group) {
-            foreach ($this->content[$group] as $index => $item) {
+        foreach (['pages', 'posts', 'entries'] as $group) {
+            foreach ($this->content[$group] ?? [] as $index => $item) {
                 $snapshot = $item['published'] ?? $item['draft'];
 
                 if (! is_string($snapshot['slug'] ?? null) || ! is_string($snapshot['title'] ?? null)) {
