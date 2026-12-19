@@ -6,7 +6,6 @@ use App\Filament\Resources\RoleResource;
 use App\Filament\Roles\RolePermissions;
 use App\Helpers\RoleHelper;
 use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Spatie\Permission\Models\Role;
 
@@ -32,7 +31,10 @@ class CreateRole extends CreateRecord
         // Checked before the role exists, so nothing is saved when refused.
         RoleHelper::assertCanSubmitRolePermissions($this->permissions->filter(fn (string $name) => str_ends_with($name, '_role'))->values());
 
-        return Arr::only($data, ['name', 'guard_name']);
+        RoleHelper::assertCanGive($this->permissions);
+
+        // The guard shown on the form is the browser's to change, so it is not read.
+        return ['name' => $data['name'], 'guard_name' => 'web'];
     }
 
     protected function afterCreate(): void

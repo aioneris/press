@@ -2,11 +2,16 @@
 
 namespace App\Providers;
 
+use App\Models\AppRecord;
+use App\Models\AppRole;
 use App\Models\AuditEvent;
+use App\Models\Automation;
 use App\Models\BillingPayment;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\ContentCollection;
 use App\Models\CustomerSubscription;
+use App\Models\Entry;
 use App\Models\ErrorPage;
 use App\Models\Form;
 use App\Models\FormSubmission;
@@ -19,9 +24,14 @@ use App\Models\ReusableSection;
 use App\Models\SubscriptionPlan;
 use App\Models\Tag;
 use App\Models\User;
+use App\Policies\AppRecordPolicy;
+use App\Policies\AppRolePolicy;
 use App\Policies\AuditEventPolicy;
+use App\Policies\AutomationPolicy;
 use App\Policies\BillingPaymentPolicy;
 use App\Policies\CommentPolicy;
+use App\Policies\ContentCollectionPolicy;
+use App\Policies\EntryPolicy;
 use App\Policies\ErrorPagePolicy;
 use App\Policies\FormPolicy;
 use App\Policies\MediaPolicy;
@@ -54,6 +64,11 @@ class AuthServiceProvider extends ServiceProvider
         Gate::policy(SubscriptionPlan::class, PlanPolicy::class);
         Gate::policy(Page::class, PagePolicy::class);
         Gate::policy(Post::class, PostPolicy::class);
+        Gate::policy(ContentCollection::class, ContentCollectionPolicy::class);
+        Gate::policy(Entry::class, EntryPolicy::class);
+        Gate::policy(AppRecord::class, AppRecordPolicy::class);
+        Gate::policy(AppRole::class, AppRolePolicy::class);
+        Gate::policy(Automation::class, AutomationPolicy::class);
         Gate::policy(Media::class, MediaPolicy::class);
         Gate::policy(Category::class, TaxonomyPolicy::class);
         Gate::policy(Tag::class, TaxonomyPolicy::class);

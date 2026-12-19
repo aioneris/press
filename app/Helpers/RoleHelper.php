@@ -4,8 +4,11 @@ namespace App\Helpers;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Provides role naming and visibility helper utilities.
@@ -40,6 +43,40 @@ class RoleHelper
         }
     }
 
+    /**
+     * Nobody can hand out a permission they do not have themselves, or a role
+     * would be a way to get it.
+     *
+     * @param  Collection<int, string>  $permissions
+     */
+    public static function canGive(Collection $permissions, ?User $user = null): bool
+    {
+        $user ??= auth()->user();
+
+        return static::canManageRolePermissions($user)
+            || ($user !== null && $permissions->every(fn (string $name): bool => $user->hasPermissionSafely($name)));
+    }
+
+    public static function assertCanGive(Collection $permissions): void
+    {
+        abort_unless(static::canGive($permissions), 403, 'You can only give permissions you have yourself.');
+    }
+
+    /**
+     * Role names are compared without regard to case, accents or spaces.
+     */
+    public static function normalizeName(?string $name): string
+    {
+        return Str::lower(trim((string) preg_replace('/[\s\p{Cf}]+/u', ' ', (string) $name)));
+    }
+
+    public static function isReservedName(?string $name): bool
+    {
+        $plain = preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii(static::normalizeName($name))));
+
+        return in_array($plain, ['admin', 'user', Str::lower(static::superAdminRoleName())], true);
+    }
+
     public static function roleHasRoleManagementPermissions(Role $role): bool
     {
         return $role->permissions
@@ -63,7 +100,7 @@ class RoleHelper
             return static::canManageRolePermissions($user);
         }
 
-        return true;
+        return static::canGive($role->permissions->pluck('name'), $user);
     }
 
     public static function canDetachRoleFromUser(Role $role, User $user): bool
@@ -77,6 +114,11 @@ class RoleHelper
         }
 
         return static::getAdminCount() > 1 || ! $user->isSuperAdmin();
+    }
+
+    public static function recordAssignment(string $action, Model $user, Model $role): void
+    {
+        app(AuditLogger::class)->record($action, auth()->user(), $user, ['role' => $role->getAttribute('name')]);
     }
 
     public static function getAdminCount(): int

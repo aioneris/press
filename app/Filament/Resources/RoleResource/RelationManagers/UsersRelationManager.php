@@ -51,12 +51,14 @@ class UsersRelationManager extends RelationManager
                     ->recordSelectSearchColumns(['name', 'email', 'phone'])
                     ->authorize(fn () => RoleHelper::canManageAssignments($this->getOwnerRecord()))
                     ->hidden(fn () => ! RoleHelper::canManageAssignments($this->getOwnerRecord()))
+                    ->after(fn (User $record) => RoleHelper::recordAssignment('user.role_given', $record, $this->getOwnerRecord()))
                     ->label('Attach User To Role'),
             ])
             ->recordActions([
                 DetachAction::make()
                     ->hidden(fn (User $record) => ! RoleHelper::canDetachRoleFromUser($this->getOwnerRecord(), $record))
-                    ->authorize(fn (User $record) => RoleHelper::canDetachRoleFromUser($this->getOwnerRecord(), $record)),
+                    ->authorize(fn (User $record) => RoleHelper::canDetachRoleFromUser($this->getOwnerRecord(), $record))
+                    ->after(fn (User $record) => RoleHelper::recordAssignment('user.role_removed', $record, $this->getOwnerRecord())),
             ])
             ->bulkActions([
                 // Tables\Actions\DetachBulkAction::make()

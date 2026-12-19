@@ -72,7 +72,10 @@ class EditRole extends EditRecord
         $roleOnly = fn (Collection $names) => $names->intersect(RolePermissions::names())->filter(fn (string $name) => str_ends_with($name, '_role'))->values();
         RoleHelper::assertCanSubmitRolePermissions($roleOnly($this->permissions), $roleOnly($before));
 
-        return Arr::only($data, ['name', 'guard_name']);
+        RoleHelper::assertCanGive($this->permissions->diff($before));
+
+        // A built-in role keeps its name, and the guard never changes.
+        return RolePermissions::isFixed($role) ? [] : Arr::only($data, ['name']);
     }
 
     protected function afterSave(): void

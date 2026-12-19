@@ -42,6 +42,12 @@ class RolePolicy
             $role->users()->count() === 0;
     }
 
+    /** Roles are deleted one at a time. */
+    public function deleteAny(User $user): bool
+    {
+        return false;
+    }
+
     public function viewSites(User $user): bool
     {
         return $user->hasPermissionSafely('view_sites');

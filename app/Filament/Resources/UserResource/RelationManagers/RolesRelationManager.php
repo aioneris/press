@@ -44,7 +44,8 @@ class RolesRelationManager extends RelationManager
             ->recordActions([
                 DetachAction::make()
                     ->hidden(fn (Role $record) => ! RoleHelper::canDetachRoleFromUser($record, $this->getOwnerRecord()))
-                    ->authorize(fn (Role $record) => RoleHelper::canDetachRoleFromUser($record, $this->getOwnerRecord())),
+                    ->authorize(fn (Role $record) => RoleHelper::canDetachRoleFromUser($record, $this->getOwnerRecord()))
+                    ->after(fn (Role $record) => RoleHelper::recordAssignment('user.role_removed', $this->getOwnerRecord(), $record)),
             ])
             ->bulkActions([
                 // No bulk actions available

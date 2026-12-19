@@ -3,9 +3,21 @@
 namespace App\Filament\Resources\UserResource\Pages;
 
 use App\Filament\Resources\UserResource;
+use App\Models\AppRole;
 use App\Models\User;
+use App\Policies\AppRecordPolicy;
+use App\Services\Apps\AppRoles;
+use App\Services\Apps\MemberData;
+use App\Services\Audit\AuditLogger;
+use App\Support\Features;
 use Filament\Actions;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use STS\FilamentImpersonate\Actions\Impersonate;
 
 /**
@@ -67,6 +79,45 @@ class EditUser extends EditRecord
                 ),
         ];
 
+        $actions[] = ActionGroup::make([
+            Action::make('appRoles')
+                ->label('App roles')
+                ->icon('heroicon-o-identification')
+                ->visible(fn () => Features::apps() && Gate::allows(AppRoles::ABILITY))
+                ->modalDescription('What this member can do in the website\'s app. These never open the admin panel.')
+                ->fillForm(fn (User $record) => ['roles' => $record->appRoles()->pluck('app_roles.id')->all()])
+                ->schema([
+                    CheckboxList::make('roles')->hiddenLabel()->options(fn () => AppRole::query()->orderBy('name')->pluck('name', 'id')->all()),
+                ])
+                ->action(function (User $record, array $data): void {
+                    app(AppRoles::class)->assign($this->actor(), $record, $data['roles'] ?? []);
+                    Notification::make()->title('App roles saved')->success()->send();
+                }),
+            Action::make('exportAppData')
+                ->label('Export app data')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->visible(fn () => Gate::allows(AppRecordPolicy::EXPORT))
+                ->action(function (User $record) {
+                    Gate::authorize(AppRecordPolicy::EXPORT);
+                    app(AuditLogger::class)->record('member_data.exported', $this->actor(), $record);
+                    $data = app(MemberData::class)->export($record);
+
+                    return response()->streamDownload(fn () => print (json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), "app-data-{$record->getKey()}.json", ['Content-Type' => 'application/json']);
+                }),
+            Action::make('deleteAppData')
+                ->label('Delete app data')
+                ->icon('heroicon-o-trash')
+                ->color('danger')
+                ->visible(fn () => Gate::allows(AppRecordPolicy::EXPORT) && Gate::allows('delete_record') && Gate::allows('delete_entry'))
+                ->requiresConfirmation()
+                ->modalDescription('Deletes every record and entry this member made, with their files and history, and takes away their app roles. The account stays. This cannot be undone.')
+                ->action(function (User $record): void {
+                    app(AuditLogger::class)->record('member_data.deleted', $this->actor(), $record);
+                    app(MemberData::class)->erase($record, all: true);
+                    Notification::make()->title('App data deleted')->success()->send();
+                }),
+        ])->label('App')->icon('heroicon-o-inbox-stack')->button()->color('gray');
+
         $actions[] = Impersonate::make()
             ->record($this->record)
             ->authorize(
@@ -77,5 +128,13 @@ class EditUser extends EditRecord
             );
 
         return $actions;
+    }
+
+    private function actor(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

@@ -122,7 +122,17 @@ it('stops someone who cannot manage role permissions from adding them', function
 
     expect($role->fresh()->permissions)->toBeEmpty();
 
-    // Other groups are still theirs to change.
+    // Nor a permission the manager does not have.
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->set('data.permissions.posts', ['publish_post'])
+        ->call('save')
+        ->assertForbidden();
+
+    expect($role->fresh()->permissions)->toBeEmpty();
+
+    // Those they have are theirs to give.
+    $manager->givePermissionTo(Permission::findOrCreate('view_any_post', 'web'));
+    $this->actingAs($manager->fresh());
     Livewire::test(EditRole::class, ['record' => $role->getKey()])
         ->set('data.permissions.posts', ['view_any_post'])
         ->call('save')

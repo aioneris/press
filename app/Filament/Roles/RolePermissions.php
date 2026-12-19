@@ -4,7 +4,9 @@ namespace App\Filament\Roles;
 
 use App\Helpers\RoleHelper;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Closure;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -49,6 +51,20 @@ class RolePermissions
                 'icon' => 'heroicon-o-newspaper',
                 'color' => 'primary',
                 'permissions' => self::cms(['view_any_post', 'create_post', 'update_post', 'update_any_post', 'delete_post', 'restore_post', 'review_post', 'publish_post']),
+            ],
+            'collections' => [
+                'label' => 'Collections',
+                'help' => 'Structured content, such as properties or jobs.',
+                'icon' => 'heroicon-o-rectangle-stack',
+                'color' => 'info',
+                'permissions' => self::cms(['view_any_entry', 'create_entry', 'update_entry', 'delete_entry', 'restore_entry', 'review_entry', 'publish_entry', 'manage_collections']),
+            ],
+            'apps' => [
+                'label' => 'App data',
+                'help' => 'What members send in, such as applications or bookings. It can hold personal details.',
+                'icon' => 'heroicon-o-inbox-stack',
+                'color' => 'danger',
+                'permissions' => self::cms(['view_any_record', 'create_record', 'update_record', 'delete_record', 'export_records', 'manage_app_roles', 'manage_automations']),
             ],
             'media' => [
                 'label' => 'Media',
@@ -154,10 +170,19 @@ class RolePermissions
                         ->label('Name')
                         ->placeholder('e.g. editor')
                         ->helperText('Lower case. The admin and members’ roles keep their names.')
-                        ->unique(ignoreRecord: true)
                         ->required()
                         ->maxLength(255)
-                        ->dehydrateStateUsing(fn ($state) => strtolower((string) $state))
+                        // Checked as it will be saved: "Admin " is the admin role.
+                        ->rule(fn (?Model $record) => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                            $name = RoleHelper::normalizeName(is_string($value) ? $value : '');
+
+                            if (RoleHelper::isReservedName($name)) {
+                                $fail('This name is taken by a built-in role. Choose another.');
+                            } elseif ($name === '' || Role::query()->whereRaw('lower(name) = ?', [$name])->when($record, fn ($query) => $query->whereKeyNot($record->getKey()))->exists()) {
+                                $fail('Choose a name no other role has.');
+                            }
+                        })
+                        ->dehydrateStateUsing(fn ($state) => RoleHelper::normalizeName((string) $state))
                         ->disabled(fn (?Model $record) => self::isFixed($record))
                         ->columnSpan(['sm' => 3]),
                     TextInput::make('guard_name')
@@ -251,6 +276,7 @@ class RolePermissions
         $roleOnly = fn (Collection $names) => $names->filter(fn ($name) => str_ends_with((string) $name, '_role'))->values();
 
         RoleHelper::assertCanSubmitRolePermissions($roleOnly($picked), $roleOnly($before->intersect(self::names())));
+        RoleHelper::assertCanGive($picked->diff($before));
 
         $kept = $before->diff(self::names());
         $guard = $role->guard_name ?: Utils::getFilamentAuthGuard();
@@ -261,6 +287,13 @@ class RolePermissions
         ]));
 
         $role->syncPermissions($models);
+
+        $listed = $before->intersect(self::names());
+        app(AuditLogger::class)->record($role->wasRecentlyCreated ? 'role.created' : 'role.updated', auth()->user(), null, [
+            'role' => $role->name,
+            'added' => $picked->diff($listed)->values()->all(),
+            'removed' => $listed->diff($picked)->values()->all(),
+        ]);
     }
 
     public static function isFixed(?Model $record): bool

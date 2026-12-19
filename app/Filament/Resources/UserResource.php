@@ -7,6 +7,7 @@ use App\Filament\Resources\UserResource\RelationManagers\RolesRelationManager;
 use App\Models\User;
 use BezhanSalleh\FilamentShield\Contracts\HasShieldPermissions;
 use BezhanSalleh\FilamentShield\Traits\HasShieldFormComponents;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -30,6 +31,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Collection;
 use Spatie\Permission\Models\Role;
 use STS\FilamentImpersonate\Facades\Impersonation;
 
@@ -386,7 +388,7 @@ class UserResource extends Resource implements HasShieldPermissions
                                 return;
                             }
 
-                            $records->each->delete();
+                            self::onlyAllowed($records, static::canDeleteRecord(...))->each->delete();
                         }),
 
                     ForceDeleteBulkAction::make()
@@ -405,14 +407,34 @@ class UserResource extends Resource implements HasShieldPermissions
                                 return;
                             }
 
-                            $records->each->forceDelete();
+                            self::onlyAllowed($records, static::canForceDeleteRecord(...))->each->forceDelete();
                         }),
                     RestoreBulkAction::make()
                         ->authorize(fn () => auth()->user()?->can('restoreAny', User::class))
+                        ->authorizeIndividualRecords(fn (User $record) => (bool) auth()->user()?->can('restore', $record))
                         ->visible(fn ($records) => auth()->user()?->can('restoreAny', User::class)),
                 ]),
 
             ]);
+    }
+
+    /**
+     * The selected accounts this person may act on one by one. Says so when
+     * some are left out.
+     *
+     * @param  Collection<int, User>  $records
+     * @return Collection<int, User>
+     */
+    private static function onlyAllowed(Collection $records, Closure $allowed): Collection
+    {
+        $permitted = $records->filter(fn (User $record) => $allowed($record));
+        $skipped = $records->count() - $permitted->count();
+
+        if ($skipped > 0) {
+            Notification::make()->title(trans_choice(':count account was left alone|:count accounts were left alone', $skipped))->body('You cannot delete staff accounts.')->warning()->send();
+        }
+
+        return $permitted;
     }
 
     public static function getRelations(): array
