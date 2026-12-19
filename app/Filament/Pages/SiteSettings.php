@@ -7,6 +7,7 @@ use App\Livewire\Admin\UpdatesPanel;
 use App\Models\Page as WebsitePage;
 use App\Models\Setting;
 use App\Services\Analytics\AnalyticsIntegrations;
+use App\Services\Audit\AuditLogger;
 use App\Services\Mail\MailDeliveryTest;
 use App\Services\Media\MediaStorage;
 use App\Services\Newsletter\NewsletterSubscriptions;
@@ -35,6 +36,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\WithFileUploads;
 
@@ -58,6 +60,24 @@ class SiteSettings extends Page implements HasForms
 
     protected static ?int $navigationSort = 9999;
 
+    /**
+     * Write-only: the page says whether one is saved, and never sends it to
+     * the browser. Leaving the field empty keeps the saved value.
+     */
+    private const SECRETS = [
+        'captcha.turnstile.secret_key',
+        'social.github.client_secret',
+        'social.google.client_secret',
+        'email.mailgun.api_key',
+        'email.resend.api_key',
+        'email.postmark.api_key',
+        'email.cloudflare.api_token',
+        'payments.stripe.secret_key',
+        'payments.stripe.webhook_secret',
+        'payments.paystack.secret_key',
+        'storage.secret',
+    ];
+
     /** this flag drives your button-disabled checks */
     public bool $uploading = false;
 
@@ -67,6 +87,15 @@ class SiteSettings extends Page implements HasForms
     public static function canAccess(array $parameters = []): bool
     {
         return Auth::check() && Gate::forUser(Auth::user())->allows('modify', Setting::class);
+    }
+
+    /**
+     * Whoever controls the email provider, social sign-in or storage can read
+     * sign-in links and become a super admin, so those tabs are theirs alone.
+     */
+    public static function canManageCredentials(): bool
+    {
+        return Auth::check() && Gate::forUser(Auth::user())->allows('manageCredentials', Setting::class);
     }
 
     public static function getNavigationGroup(): ?string
@@ -145,9 +174,21 @@ class SiteSettings extends Page implements HasForms
             }
         }
 
+        // Only what this form shows the user: the settings table also holds
+        // secrets and values that belong to other pages.
+        $shown = [];
+
+        foreach ($this->getSchema('form')?->getFlatFields(withHidden: true) ?? [] as $field) {
+            $key = Str::after($field->getStatePath(), 'data.');
+
+            if (! $this->belongsToCredentials($key)) {
+                Arr::set($shown, $key, in_array($key, self::SECRETS, true) ? '' : Arr::get($payload, $key));
+            }
+        }
+
         // fill Filament’s form
         $this->form->fill([
-            'data' => $payload,
+            'data' => $shown,
         ]);
     }
 
@@ -389,10 +430,8 @@ class SiteSettings extends Page implements HasForms
                                     TextInput::make('captcha.turnstile.site_key')
                                         ->label('Turnstile site key')
                                         ->maxLength(200),
-                                    TextInput::make('captcha.turnstile.secret_key')
+                                    self::secretInput('captcha.turnstile.secret_key')
                                         ->label('Turnstile secret key')
-                                        ->password()
-                                        ->revealable()
                                         ->maxLength(200),
                                 ]),
                         ])->icon('heroicon-o-globe-alt'),
@@ -410,10 +449,8 @@ class SiteSettings extends Page implements HasForms
                                 ->schema([
                                     TextInput::make('social.github.client_id')
                                         ->label(__('message.client_id')),
-                                    TextInput::make('social.github.client_secret')
-                                        ->label('Client Secret')
-                                        ->password()
-                                        ->revealable(),
+                                    self::secretInput('social.github.client_secret')
+                                        ->label('Client Secret'),
                                     TextInput::make('social.github.redirect_uri')
                                         ->label(__('message.redirect_uri')),
                                 ]),
@@ -425,14 +462,12 @@ class SiteSettings extends Page implements HasForms
                                 ->schema([
                                     TextInput::make('social.google.client_id')
                                         ->label(__('message.client_id')),
-                                    TextInput::make('social.google.client_secret')
-                                        ->label('Client Secret')
-                                        ->password()
-                                        ->revealable(),
+                                    self::secretInput('social.google.client_secret')
+                                        ->label('Client Secret'),
                                     TextInput::make('social.google.redirect_uri')
                                         ->label(__('message.redirect_uri')),
                                 ]),
-                        ])->icon('heroicon-o-lock-closed'),
+                        ])->icon('heroicon-o-lock-closed')->visible(fn () => self::canManageCredentials()),
                     Tab::make('Features')
                         ->label(__('message.features_tab'))
                         ->schema([
@@ -529,6 +564,12 @@ class SiteSettings extends Page implements HasForms
                                     self::moduleToggle('features.comments')
                                         ->label('Comments on posts')
                                         ->helperText('Off hides comments on every post. Each post can also turn them off.'),
+                                    self::moduleToggle(Features::COLLECTIONS)
+                                        ->label('Collections')
+                                        ->helperText('Structured content with its own fields, such as properties, jobs or courses. Off hides its pages and lists, and keeps everything in them.'),
+                                    self::moduleToggle(Features::APPS)
+                                        ->label('Apps')
+                                        ->helperText('Members sign in and work with collections: applications, bookings or jobs they post. Needs Collections and member accounts. They get an account page at /account. Off closes every app page and form, and keeps the data.'),
                                     self::moduleToggle('features.public_search')
                                         ->label(__('message.enable_public_search'))
                                         ->helperText(__('message.public_search_toggle_helper')),
@@ -568,10 +609,8 @@ class SiteSettings extends Page implements HasForms
                                 ->collapsed()
                                 ->columns(2)
                                 ->schema([
-                                    TextInput::make('email.mailgun.api_key')
-                                        ->label(__('message.mailgun_api_key'))
-                                        ->password()
-                                        ->revealable(),
+                                    self::secretInput('email.mailgun.api_key')
+                                        ->label(__('message.mailgun_api_key')),
                                     TextInput::make('email.mailgun.endpoint')
                                         ->label(__('message.mailgun_endpoint')),
                                 ])->visible(fn ($get) => $get('email.client_name') === 'mailgun'),
@@ -580,10 +619,8 @@ class SiteSettings extends Page implements HasForms
                                 ->collapsible()
                                 ->collapsed()
                                 ->schema([
-                                    TextInput::make('email.resend.api_key')
-                                        ->label(__('message.resend_api_key'))
-                                        ->password()
-                                        ->revealable(),
+                                    self::secretInput('email.resend.api_key')
+                                        ->label(__('message.resend_api_key')),
                                 ])->visible(fn ($get) => $get('email.client_name') === 'resend'),
                             Section::make('Postmark')
                                 ->icon('heroicon-o-envelope-open')
@@ -591,10 +628,8 @@ class SiteSettings extends Page implements HasForms
                                 ->collapsed()
                                 ->columns(2)
                                 ->schema([
-                                    TextInput::make('email.postmark.api_key')
-                                        ->label(__('message.postmark_api_key'))
-                                        ->password()
-                                        ->revealable(),
+                                    self::secretInput('email.postmark.api_key')
+                                        ->label(__('message.postmark_api_key')),
                                 ])->visible(fn ($get) => $get('email.client_name') === 'postmark'),
                             Section::make('Cloudflare Email')
                                 ->icon('heroicon-o-cloud')
@@ -605,10 +640,8 @@ class SiteSettings extends Page implements HasForms
                                     TextInput::make('email.cloudflare.account_id')
                                         ->label('Account ID')
                                         ->helperText('Cloudflare dashboard › your account › Account ID.'),
-                                    TextInput::make('email.cloudflare.api_token')
+                                    self::secretInput('email.cloudflare.api_token')
                                         ->label('API token')
-                                        ->password()
-                                        ->revealable()
                                         ->helperText('A token with the "Email Sending: Edit" permission.'),
                                 ])->visible(fn ($get) => $get('email.client_name') === 'cloudflare'),
                             Section::make('Test email')
@@ -643,7 +676,7 @@ class SiteSettings extends Page implements HasForms
                                     ]),
                                 ]),
 
-                        ])->icon('heroicon-o-envelope'),
+                        ])->icon('heroicon-o-envelope')->visible(fn () => self::canManageCredentials()),
                     Tab::make('Payment Gateways')
                         ->label(__('message.payment_gateways_tab'))
                         ->schema([
@@ -681,17 +714,11 @@ class SiteSettings extends Page implements HasForms
                                     TextInput::make('payments.stripe.public_key')
                                         ->label(__('message.stripe_public_key'))
                                         ->placeholder('pk_live_…'),
-                                    TextInput::make('payments.stripe.secret_key')
-                                        ->label(__('message.stripe_secret_key'))
-                                        ->placeholder('sk_live_…')
-                                        ->password()
-                                        ->revealable(),
-                                    TextInput::make('payments.stripe.webhook_secret')
+                                    self::secretInput('payments.stripe.secret_key', 'sk_live_…')
+                                        ->label(__('message.stripe_secret_key')),
+                                    self::secretInput('payments.stripe.webhook_secret', 'whsec_…')
                                         ->label(__('message.stripe_webhook_secret'))
-                                        ->placeholder('whsec_…')
                                         ->helperText(fn () => __('message.webhook_url_helper', ['url' => url('/webhooks/stripe')]))
-                                        ->password()
-                                        ->revealable()
                                         ->columnSpanFull(),
                                 ]),
                             Section::make('Paystack')
@@ -707,14 +734,11 @@ class SiteSettings extends Page implements HasForms
                                     TextInput::make('payments.paystack.public_key')
                                         ->label(__('message.paystack_public_key'))
                                         ->placeholder('pk_live_…'),
-                                    TextInput::make('payments.paystack.secret_key')
+                                    self::secretInput('payments.paystack.secret_key', 'sk_live_…')
                                         ->label(__('message.paystack_secret_key'))
-                                        ->placeholder('sk_live_…')
-                                        ->helperText(fn () => __('message.webhook_url_helper', ['url' => url('/webhooks/paystack')]))
-                                        ->password()
-                                        ->revealable(),
+                                        ->helperText(fn () => __('message.webhook_url_helper', ['url' => url('/webhooks/paystack')])),
                                 ]),
-                        ])->icon('heroicon-o-banknotes'),
+                        ])->icon('heroicon-o-banknotes')->visible(fn () => self::canManageCredentials()),
                     Tab::make('Storage')->label(__('message.storage_tab'))
                         ->schema([
                             Section::make(__('message.storage_uploads_section'))
@@ -768,11 +792,9 @@ class SiteSettings extends Page implements HasForms
                                     TextInput::make('storage.key')
                                         ->label(__('message.storage_key'))
                                         ->required(fn (Get $get) => (bool) $get('storage.cloud_enabled')),
-                                    TextInput::make('storage.secret')
+                                    self::secretInput('storage.secret')
                                         ->label(__('message.storage_secret'))
-                                        ->password()
-                                        ->revealable()
-                                        ->required(fn (Get $get) => (bool) $get('storage.cloud_enabled')),
+                                        ->required(fn (Get $get) => (bool) $get('storage.cloud_enabled') && ! self::isSaved('storage.secret')),
                                     TextInput::make('storage.public_url')
                                         ->label(__('message.storage_public_url'))
                                         ->helperText(fn (Get $get) => $get('storage.provider') === 'r2'
@@ -795,7 +817,7 @@ class SiteSettings extends Page implements HasForms
                                             ->action(fn () => $this->testStorage()),
                                     ])->columnSpanFull(),
                                 ]),
-                        ])->icon('heroicon-o-cloud'),
+                        ])->icon('heroicon-o-cloud')->visible(fn () => self::canManageCredentials()),
                     Tab::make('Updates')
                         ->icon('heroicon-o-arrow-up-circle')
                         ->badge(fn () => app(UpdateManager::class)->updateWaiting() ? 'New' : null)
@@ -821,6 +843,30 @@ class SiteSettings extends Page implements HasForms
                 ->extraAttributes(['class' => 'cp-settings-save'])
                 ->columnSpanFull(),
         ];
+    }
+
+    /**
+     * Whether a setting sits on a tab this user may not open.
+     */
+    private function belongsToCredentials(string $key): bool
+    {
+        return ! static::canManageCredentials()
+            && (Str::startsWith($key, ['social.', 'email.', 'payments.', 'storage.']) || $key === Features::SOCIAL_LOGIN);
+    }
+
+    private static function isSaved(string $key): bool
+    {
+        return filled(Setting::getValue($key));
+    }
+
+    private static function secretInput(string $key, ?string $example = null): TextInput
+    {
+        return TextInput::make($key)
+            ->password()
+            ->revealable()
+            // Browsers must not fill in the admin's own password.
+            ->autocomplete('new-password')
+            ->placeholder(fn () => self::isSaved($key) ? 'Saved. Type to replace.' : $example);
     }
 
     /**
@@ -853,10 +899,13 @@ class SiteSettings extends Page implements HasForms
      */
     public function testStorage(): void
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(static::canManageCredentials(), 403);
 
         try {
-            app(MediaStorage::class)->test((array) ($this->data['storage'] ?? []));
+            $storage = (array) ($this->data['storage'] ?? []);
+            $storage['secret'] = ($storage['secret'] ?? '') ?: Setting::getValue('storage.secret');
+
+            app(MediaStorage::class)->test($storage);
         } catch (\RuntimeException $e) {
             Notification::make()
                 ->title(__('message.storage_test_failed'))
@@ -878,7 +927,7 @@ class SiteSettings extends Page implements HasForms
      */
     public function sendTestEmail(): void
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(static::canManageCredentials(), 403);
 
         if ($this->hasUnsavedMailChanges()) {
             Notification::make()
@@ -923,7 +972,7 @@ class SiteSettings extends Page implements HasForms
 
     public function confirmTestEmail(string $code): void
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(static::canManageCredentials(), 403);
 
         if (! app(MailDeliveryTest::class)->confirm(Auth::user(), $code)) {
             Notification::make()
@@ -951,6 +1000,11 @@ class SiteSettings extends Page implements HasForms
         $form['features.email_sending'] = $this->data['features']['email_sending'] ?? false;
 
         foreach ($form as $key => $value) {
+            // An empty secret means "keep the saved one".
+            if (in_array($key, self::SECRETS, true) && blank($value)) {
+                continue;
+            }
+
             $saved = Setting::getValue($key);
 
             if (is_bool($value) ? $value !== filter_var($saved, FILTER_VALIDATE_BOOLEAN) : (string) $value !== (string) $saved) {
@@ -968,7 +1022,26 @@ class SiteSettings extends Page implements HasForms
     {
         $this->validate();
 
-        app(UpdateSettings::class)->handle($this->form->getState()['data']);
+        $state = $this->form->getState()['data'];
+
+        foreach (self::SECRETS as $key) {
+            if (blank(Arr::get($state, $key))) {
+                Arr::forget($state, $key);
+            }
+        }
+
+        $changed = app(UpdateSettings::class)->handle($state);
+
+        foreach (self::SECRETS as $key) {
+            if (Arr::has($this->data, $key)) {
+                Arr::set($this->data, $key, '');
+            }
+        }
+
+        if ($changed !== []) {
+            // Which settings changed, never what they are.
+            app(AuditLogger::class)->record('settings.updated', Auth::user(), null, ['changed' => $changed]);
+        }
 
         Notification::make()
             ->title(__('message.settings_saved'))

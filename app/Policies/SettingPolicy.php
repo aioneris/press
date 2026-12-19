@@ -13,4 +13,13 @@ class SettingPolicy
     {
         return $user->hasPermissionSafely('modify_settings_role');
     }
+
+    /**
+     * Email, social sign-in, payment and storage credentials:
+     * super admins only.
+     */
+    public function manageCredentials(User $user): bool
+    {
+        return $user->isSuperAdmin();
+    }
 }

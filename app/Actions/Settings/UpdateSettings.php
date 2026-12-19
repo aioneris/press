@@ -11,14 +11,23 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  */
 class UpdateSettings
 {
-    public function handle(array $state): void
+    /**
+     * @return list<string> the keys whose value changed
+     */
+    public function handle(array $state): array
     {
+        $changed = [];
+
         foreach (Arr::dot($state) as $key => $value) {
             if ($key === 'site.logo' && blank($value)) {
                 continue;
             }
 
             [$plain, $type] = $this->normalizeValue($value);
+
+            if ((string) Setting::getValue($key, '') !== $plain) {
+                $changed[] = $key;
+            }
 
             Setting::updateOrCreate([
                 'key' => $key,
@@ -28,6 +37,8 @@ class UpdateSettings
                 'group' => str($key)->before('.')->value(),
             ]);
         }
+
+        return $changed;
     }
 
     /**

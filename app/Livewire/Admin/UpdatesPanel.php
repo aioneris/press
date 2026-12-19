@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\Setting;
 use App\Models\SystemUpdate;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
 use App\Services\Updates\UpdateManager;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -223,6 +224,7 @@ class UpdatesPanel extends Component implements HasActions, HasSchemas
         abort_unless(self::canAccess(), 403);
 
         $state = $this->form->getState();
+        $before = Setting::getValue('updates.repository', '');
 
         foreach (['repository' => 'updates.repository', 'composer_path' => 'updates.composer_path', 'npm_path' => 'updates.npm_path'] as $field => $key) {
             Setting::query()->updateOrCreate(['key' => $key], ['value' => trim((string) ($state[$field] ?? '')), 'type' => 'string', 'group' => 'updates']);
@@ -236,6 +238,12 @@ class UpdatesPanel extends Component implements HasActions, HasSchemas
         }
 
         $this->updates()->forgetRelease();
+
+        app(AuditLogger::class)->record('system.update_source_changed', Auth::user(), null, [
+            'repository' => trim((string) ($state['repository'] ?? '')),
+            'previous_repository' => $before,
+            'replaced_credentials' => filled($state['token'] ?? null),
+        ]);
 
         Notification::make()->title('Update source saved')->success()->send();
     }
