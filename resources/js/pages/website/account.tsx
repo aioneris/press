@@ -421,7 +421,6 @@ export default function WebsiteAccount({
                     </Section>
                 )}
 
-
                 {security && (
                     <Section id="profile" title="Name and email">
                         <Profile member={member} />
