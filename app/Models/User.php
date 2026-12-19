@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Notifications\AccountApproved;
+use App\Services\Apps\MemberData;
 use App\Services\LoadEmailConfig;
 use App\Support\Features;
 use Database\Factories\UserFactory;
@@ -10,6 +11,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -92,6 +94,11 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         static::created(function (User $user) {
             $user->assignRole('user');
         });
+
+        // What they made in the website's app goes the way each collection says.
+        static::deleting(function (User $user) {
+            app(MemberData::class)->erase($user);
+        });
     }
 
     /**
@@ -127,7 +134,8 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 
     public function isSuperAdmin(): bool
     {
-        return $this->hasRole(static::superAdminRoleName());
+        // The real role only: one of the same name on another guard is not it.
+        return $this->hasRole(static::superAdminRoleName(), 'web');
     }
 
     public function hasPrivilegedRole(): bool
@@ -177,6 +185,27 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $this->forceFill([
             'email_verified_at' => now(),
         ])->save();
+    }
+
+    /**
+     * Roles in the website's own app (employer, candidate). They never
+     * open the admin panel; staff roles are roles().
+     *
+     * @return BelongsToMany<AppRole, $this>
+     */
+    public function appRoles(): BelongsToMany
+    {
+        return $this->belongsToMany(AppRole::class, 'app_role_user')->withPivot('created_at');
+    }
+
+    /**
+     * Records this member owns in the website's app.
+     *
+     * @return HasMany<AppRecord, $this>
+     */
+    public function appRecords(): HasMany
+    {
+        return $this->hasMany(AppRecord::class);
     }
 
     public function subscriptions(): HasMany

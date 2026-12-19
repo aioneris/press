@@ -30,6 +30,9 @@ class RequirePasswordChange
         'filament.admin.pages.setup',
         'filament.admin.auth.logout',
         'logout',
+        // The website's own account page.
+        'website.account',
+        'user-password.update',
         '*livewire.update',
     ];
 

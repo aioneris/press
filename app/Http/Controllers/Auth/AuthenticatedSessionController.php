@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\TwoFactorChallenge;
 use App\Support\Features;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -144,6 +145,10 @@ class AuthenticatedSessionController extends Controller
             return $socialUser->isWaitlisted()
                 ? redirect()->route('login')->with('status', $reason)
                 : redirect()->route('login')->withErrors(['login' => $reason]);
+        }
+
+        if (TwoFactorChallenge::required($socialUser)) {
+            return TwoFactorChallenge::start($socialUser, remember: true);
         }
 
         Auth::login($socialUser, true);

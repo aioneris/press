@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -27,6 +28,13 @@ final class EmailSignIn
 
     /** Wrong codes allowed before the code stops working. */
     public const MAX_ATTEMPTS = 5;
+
+    /**
+     * Wrong codes an address may collect in a day, from anywhere and over any
+     * number of emails. After that only the emailed link works, which cannot
+     * be guessed, so nobody can lock the owner out.
+     */
+    public const MAX_DAILY_GUESSES = 20;
 
     /**
      * Email a code to an existing account, or, while registration is
@@ -100,9 +108,14 @@ final class EmailSignIn
 
             $user = $link->user ?? User::query()->where('email', $email)->first() ?? $this->register($email, (string) $link->name);
 
-            if ($user && ! $user->hasVerifiedEmail()) {
+            if ($user && $user->email_verified_at === null) {
+                // Until now nobody had shown they own this address, so whoever
+                // made the account may not: their password must not keep working.
+                $user->forceFill(['password' => Hash::make(Str::random(40)), 'remember_token' => Str::random(60)])->save();
                 $user->markEmailAsVerified();
             }
+
+            RateLimiter::clear(self::guessKey($email));
 
             return $user;
         });
@@ -114,17 +127,18 @@ final class EmailSignIn
             return Hash::check($code, $link->code);
         }
 
-        if ($link->otp === null || $link->attempts >= self::MAX_ATTEMPTS) {
-            return false;
-        }
+        // Counted before comparing, so parallel guesses cannot share a try.
+        $counted = MagicLink::query()->whereKey($link->getKey())->where('attempts', '<', self::MAX_ATTEMPTS)->increment('attempts');
 
-        if (Hash::check($code, $link->otp)) {
-            return true;
-        }
+        return $link->otp !== null
+            && $counted === 1
+            && RateLimiter::hit(self::guessKey((string) $link->email), 86400) <= self::MAX_DAILY_GUESSES
+            && Hash::check($code, $link->otp);
+    }
 
-        $link->increment('attempts');
-
-        return false;
+    private static function guessKey(string $email): string
+    {
+        return 'sign-in-code-guesses:'.$email;
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Auth\EmailSignIn;
+use App\Services\Auth\TwoFactorChallenge;
 use App\Support\Features;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\RedirectResponse;
@@ -97,7 +98,7 @@ class MagicLinkController extends Controller
         $user = $signIn->verify($request->string('email')->value(), $request->string('code')->value());
 
         if (! $user) {
-            return $back(__('That code is wrong or has expired. Check the latest email or ask for a new code.'));
+            return $back(__('That code is wrong or has expired. Use the link in the latest email or ask for a new code.'));
         }
 
         $this->limiter->clear($key);
@@ -116,10 +117,8 @@ class MagicLinkController extends Controller
      */
     private function signIn(Request $request, User $user): RedirectResponse
     {
-        if ($user->two_factor_secret && $user->two_factor_confirmed_at) {
-            $request->session()->put(['login.id' => $user->getKey(), 'login.remember' => true]);
-
-            return redirect()->route('two-factor.login');
+        if (TwoFactorChallenge::required($user)) {
+            return TwoFactorChallenge::start($user, remember: true);
         }
 
         Auth::login($user, true);
