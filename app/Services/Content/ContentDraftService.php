@@ -18,6 +18,14 @@ use InvalidArgumentException;
 class ContentDraftService extends ContentService
 {
     /**
+     * Fields of an entry to check when not all of them were asked for (see
+     * App\Services\Apps\MemberEntries).
+     *
+     * @var list<string>|null
+     */
+    protected ?array $checkedFields = null;
+
+    /**
      * @param  class-string<VersionedModel>  $class
      * @param  array<string, mixed>  $input
      */
@@ -25,7 +33,7 @@ class ContentDraftService extends ContentService
     {
         $this->authorize($actor, 'create', $class);
 
-        return $this->store($actor, $class, $input, null, $changeDescription ?? 'Created');
+        return $this->storeNew($actor, $class, $input, null, $changeDescription ?? 'Created');
     }
 
     /**
@@ -33,14 +41,15 @@ class ContentDraftService extends ContentService
      * @param  array<string, mixed>  $input
      * @param  array<string, mixed>|null  $previous  Snapshot whose password hash may be kept.
      */
-    private function store(User $actor, string $class, array $input, ?array $previous, string $changeDescription): VersionedModel
+    private function storeNew(User $actor, string $class, array $input, ?array $previous, string $changeDescription): VersionedModel
     {
-        $snapshot = $this->validator->validate($class, $input, null, $previous, $actor);
+        $snapshot = $this->validator->validate($class, $input, null, $previous, $actor, $this->checkedFields);
 
         return DB::transaction(function () use ($actor, $class, $snapshot, $changeDescription) {
             /** @var VersionedModel $content */
             $content = new $class;
             $content->forceFill([
+                ...$class::identityColumns($snapshot),
                 'author_id' => $actor->getKey(),
                 'draft_status' => DraftStatus::Draft,
                 'lock_version' => 0,
@@ -81,6 +90,7 @@ class ContentDraftService extends ContentService
             $content,
             $content->draftVersion?->content,
             $actor,
+            $this->checkedFields,
         );
 
         return DB::transaction(function () use ($actor, $content, $snapshot, $expectedLockVersion, $changeDescription) {
@@ -159,13 +169,13 @@ class ContentDraftService extends ContentService
 
         $input = $this->inputFromSnapshot($source);
         $input['title'] = mb_substr($source['title'].' (copy)', 0, 200);
-        $input['slug'] = $this->freeSlug($content::class, $source['slug'].'-copy');
+        $input['slug'] = $this->freeSlug($content::class, $source['slug'].'-copy', $source);
 
         if (array_key_exists('author_id', $input)) {
             $input['author_id'] = $actor->getKey();
         }
 
-        return $this->store($actor, $content::class, $input, $source, "Duplicated from #{$content->getKey()}");
+        return $this->storeNew($actor, $content::class, $input, $source, "Duplicated from #{$content->getKey()}");
     }
 
     /**
@@ -185,14 +195,15 @@ class ContentDraftService extends ContentService
 
     /**
      * @param  class-string<VersionedModel>  $class
+     * @param  array<string, mixed>  $snapshot
      */
-    private function freeSlug(string $class, string $base): string
+    protected function freeSlug(string $class, string $base, array $snapshot): string
     {
         $base = mb_substr($base, 0, 110);
         $slug = $base;
         $suffix = 2;
 
-        while ($class::query()->withTrashed()->where(fn ($q) => $q->where('draft_slug', $slug)->orWhere('published_slug', $slug))->exists()) {
+        while ($class::slugPeers($snapshot)->withTrashed()->where(fn ($q) => $q->where('draft_slug', $slug)->orWhere('published_slug', $slug))->exists()) {
             $slug = "{$base}-{$suffix}";
             $suffix++;
         }

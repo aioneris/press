@@ -3,8 +3,10 @@
 namespace App\Services\Content;
 
 use App\Blocks\BlockRegistry;
+use App\Models\ContentCollection;
 use App\Models\ContentVersion;
 use App\Models\MediaReference;
+use App\Services\Collections\EntryFields;
 
 /**
  * Finds the media used by a content snapshot and records it against the
@@ -12,7 +14,10 @@ use App\Models\MediaReference;
  */
 class ContentMediaReferences
 {
-    public function __construct(private readonly BlockRegistry $blocks) {}
+    public function __construct(
+        private readonly BlockRegistry $blocks,
+        private readonly EntryFields $entryFields,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $snapshot
@@ -28,6 +33,12 @@ class ContentMediaReferences
             if (is_int($id)) {
                 $references[$field] = $id;
             }
+        }
+
+        // A collection entry keeps its content in fields instead of blocks.
+        if (is_array($snapshot['values'] ?? null)) {
+            $fields = ContentCollection::query()->with('schema')->find($snapshot['collection_id'] ?? null)?->fields() ?? [];
+            $references += $this->entryFields->mediaReferences($snapshot['values'], $fields);
         }
 
         return $references + $this->blocks->mediaReferences($snapshot['blocks'] ?? []);

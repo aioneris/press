@@ -3,14 +3,13 @@
 namespace App\Services\Media;
 
 use App\Blocks\BlockRegistry;
-use App\Filament\Resources\PageResource;
-use App\Filament\Resources\PostResource;
 use App\Filament\Resources\ReusableSectionResource;
+use App\Models\ContentCollection;
 use App\Models\ContentVersion;
 use App\Models\Media;
-use App\Models\Post;
 use App\Models\ReusableSection;
 use App\Models\VersionedModel;
+use App\Services\Content\ContentLinks;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
@@ -96,9 +95,8 @@ class MediaUsage
 
             $usage[] = [
                 'kind' => match (true) {
-                    $content instanceof Post => 'Post',
                     $content instanceof ReusableSection => 'Reusable section',
-                    default => 'Page',
+                    default => ContentLinks::kind($content),
                 },
                 'title' => ($content instanceof ReusableSection ? $content->name : $content->draft_title) ?: 'Untitled',
                 'state' => $state,
@@ -106,7 +104,7 @@ class MediaUsage
                 'url' => match (true) {
                     $content instanceof ReusableSection => ReusableSectionResource::getUrl('edit', ['record' => $content]),
                     $content->trashed() => null,
-                    default => $this->editUrl($content),
+                    default => ContentLinks::edit($content),
                 },
             ];
         }
@@ -170,6 +168,12 @@ class MediaUsage
             return self::FIELD_LABELS[$field];
         }
 
+        if (preg_match('/^values\.([a-z0-9_]+)/', $field, $match)) {
+            $fields = ContentCollection::query()->with('schema')->find($snapshot['collection_id'] ?? null)?->fields() ?? [];
+
+            return (string) (array_column($fields, 'label', 'key')[$match[1]] ?? 'Removed field');
+        }
+
         // The innermost block holding the field: blocks.0.data.columns.1.blocks.2.data.media_id
         if (preg_match('/^(.*blocks\.\d+)\.data\./', $field, $match)) {
             $type = data_get($snapshot, $match[1].'.type');
@@ -180,12 +184,5 @@ class MediaUsage
         }
 
         return 'Content';
-    }
-
-    private function editUrl(VersionedModel $content): string
-    {
-        $resource = $content instanceof Post ? PostResource::class : PageResource::class;
-
-        return $resource::getUrl('edit', ['record' => $content]);
     }
 }

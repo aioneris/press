@@ -3,17 +3,16 @@
 namespace App\Services\Content;
 
 use App\Blocks\BlockRegistry;
-use App\Filament\Resources\PageResource;
-use App\Filament\Resources\PostResource;
+use App\Filament\Resources\ContentCollectionResource;
 use App\Filament\Resources\ReusableSectionResource;
+use App\Models\ContentCollection;
 use App\Models\ContentVersion;
-use App\Models\Page;
-use App\Models\Post;
 use App\Models\ReusableSection;
 use App\Models\User;
 use App\Models\VersionedModel;
 use App\Services\Audit\AuditLogger;
 use App\Services\Content\Exceptions\ContentConflictException;
+use App\Services\Media\MediaUploader;
 use App\Services\Website\PublicCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -109,6 +108,7 @@ class ReusableSections
                 'lock_version' => $section->lock_version + 1,
             ])->save();
 
+            app(MediaUploader::class)->release(array_values(array_unique($this->mediaReferences->extract($version->content))));
             $this->audit->record('section.published', $actor, $section, ['version' => $version->version_number]);
 
             return $section;
@@ -202,9 +202,9 @@ class ReusableSections
             if ($owner instanceof VersionedModel) {
                 $live = $owner->published_version_id === $version->getKey() && ! $owner->trashed() && $owner->archived_at === null;
                 $draft = $owner->draft_version_id === $version->getKey();
-                $kind = $owner instanceof Post ? 'Post' : 'Page';
+                $kind = ContentLinks::kind($owner);
                 $title = $owner->draft_title ?: 'Untitled';
-                $url = $owner instanceof Post ? PostResource::getUrl('edit', ['record' => $owner]) : ($owner instanceof Page ? PageResource::getUrl('edit', ['record' => $owner]) : null);
+                $url = ContentLinks::edit($owner);
             } elseif ($owner instanceof ReusableSection && $owner->getKey() !== $id) {
                 $live = $owner->published_version_id === $version->getKey();
                 $draft = $owner->draft_version_id === $version->getKey();
@@ -226,6 +226,16 @@ class ReusableSections
                 'live' => $live || ($usage[$key]['live'] ?? false),
                 'draft' => $draft || ($usage[$key]['draft'] ?? false),
                 'url' => $url,
+            ];
+        }
+
+        foreach (ContentCollection::query()->where('layout_section_id', $id)->get() as $collection) {
+            $usage["Collection:{$collection->getKey()}"] = [
+                'kind' => 'Collection',
+                'title' => $collection->name,
+                'live' => $section->isLive(),
+                'draft' => true,
+                'url' => ContentCollectionResource::getUrl('edit', ['record' => $collection]),
             ];
         }
 

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
- * A content item (page or post) whose editable content lives in immutable
+ * A content item (page, post or collection entry) whose editable content lives in immutable
  * ContentVersion rows. The identity row only holds pointers to the draft,
  * published and scheduled versions plus a few denormalised columns used for
  * routing and listing.
@@ -52,7 +52,7 @@ abstract class VersionedModel extends Model
     protected $guarded = ['*'];
 
     /**
-     * Short, stable type name stored in content_versions ("page", "post").
+     * Short, stable type name stored in content_versions ("page", "post", "entry").
      */
     abstract public static function contentType(): string;
 
@@ -71,6 +71,29 @@ abstract class VersionedModel extends Model
     public function publishedColumns(?ContentVersion $version): array
     {
         return [];
+    }
+
+    /**
+     * Columns fixed when the content is created, taken from its first
+     * snapshot (an entry's collection).
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
+    public static function identityColumns(array $snapshot): array
+    {
+        return [];
+    }
+
+    /**
+     * The content a slug must be unique among.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return Builder<static>
+     */
+    public static function slugPeers(array $snapshot): Builder
+    {
+        return static::query();
     }
 
     protected function casts(): array

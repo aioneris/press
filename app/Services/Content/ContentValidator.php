@@ -7,13 +7,18 @@ use App\Blocks\BlockRegistry;
 use App\Enums\ContentVisibility;
 use App\Enums\PageTemplate;
 use App\Models\Category;
+use App\Models\ContentCollection;
 use App\Models\ContentVersion;
+use App\Models\Entry;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\VersionedModel;
+use App\Services\Apps\Relationships;
+use App\Services\Collections\CollectionPaths;
+use App\Services\Collections\EntryFields;
 use App\Support\ReservedSlugs;
 use App\Support\SafeUrl;
 use Closure;
@@ -25,7 +30,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Validates page and post content and turns editor input into a complete,
+ * Validates page, post and entry content and turns editor input into a complete,
  * normalised snapshot. This is the only place content rules live; the
  * admin panel and any other entry point go through it.
  */
@@ -42,6 +47,9 @@ class ContentValidator
         private readonly BlockRegistry $blocks,
         private readonly ReservedSlugs $reservedSlugs,
         private readonly ContentMediaReferences $mediaReferences,
+        private readonly EntryFields $entryFields,
+        private readonly CollectionPaths $paths,
+        private readonly Relationships $relationships,
     ) {}
 
     /**
@@ -50,24 +58,32 @@ class ContentValidator
      * @param  class-string<VersionedModel>  $class
      * @param  array<string, mixed>  $input
      * @param  array<string, mixed>|null  $previous  Snapshot whose password hash may be kept.
+     * @param  list<string>|null  $only  Keys of an entry's fields to check; the others stay as they were.
      * @return array<string, mixed>
      *
      * @throws ValidationException
      */
-    public function validate(string $class, array $input, ?VersionedModel $content, ?array $previous, User $actor): array
+    public function validate(string $class, array $input, ?VersionedModel $content, ?array $previous, User $actor, ?array $only = null): array
     {
         $isPost = $class === Post::class;
+        $isEntry = $class === Entry::class;
 
-        if ($unknown = array_diff(array_keys($input), $this->allowedFields($isPost))) {
+        if ($unknown = array_diff(array_keys($input), $this->allowedFields($class))) {
             throw ValidationException::withMessages([
                 'content' => 'Unknown field ['.implode(', ', $unknown).'].',
             ]);
         }
 
-        $input = array_replace($this->defaults($isPost, $actor), $input);
+        $input = array_replace($this->defaults($class, $actor), $input);
         $input['css_class'] = BlockControls::normalizeClasses($input['css_class']) ?: null;
 
-        $validated = Validator::make($input, $this->rules($class, $content, $previous, $actor))->validate();
+        if ($isEntry) {
+            // An entry's page comes from its collection's layout, never from blocks of its own.
+            $input['blocks'] = [];
+            $collection = $this->collection($input['collection_id'], $content);
+        }
+
+        $validated = Validator::make($input, $this->rules($class, $input, $content, $previous, $actor))->validate();
 
         $snapshot = [
             'title' => $validated['title'],
@@ -91,17 +107,51 @@ class ContentValidator
                 'featured' => (bool) $validated['featured'],
                 'reading_time_minutes' => $this->readingTime($snapshot['blocks']),
             ];
+        } elseif ($isEntry) {
+            $snapshot += [
+                'collection_id' => $collection->getKey(),
+                'excerpt' => $validated['excerpt'] ?? null,
+                'values' => $this->entryValues($collection, $input['values'], (array) ($previous['values'] ?? []), $only),
+                'fields_version' => $collection->schema?->version,
+            ];
         } else {
             $snapshot += [
                 'template' => $validated['template'],
                 'show_header' => (bool) $validated['show_header'],
                 'show_footer' => (bool) $validated['show_footer'],
             ];
+
+            // Only on screens of the app, so every other page is stored as it always was.
+            if ($validated['visibility'] === ContentVisibility::SignedIn->value) {
+                $snapshot['app_roles'] = array_values(array_unique($validated['app_roles'] ?? []));
+            }
         }
 
         $this->assertMediaExists($snapshot);
 
         return $snapshot;
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>  $previous
+     * @param  list<string>|null  $only
+     * @return array<string, mixed>
+     */
+    private function entryValues(ContentCollection $collection, array $values, array $previous, ?array $only): array
+    {
+        $fields = $collection->fields();
+
+        if ($only === null) {
+            // Links can go stale without anybody touching the entry, so only new ones are checked.
+            $this->relationships->check($fields, $values, $previous, null, staff: true);
+
+            return $this->entryFields->validate($fields, $values, $previous);
+        }
+
+        $fields = array_values(array_filter($fields, fn (array $field) => in_array($field['key'], $only, true)));
+
+        return $this->entryFields->validate($fields, array_intersect_key($values, array_flip($only)), $previous);
     }
 
     /**
@@ -121,11 +171,24 @@ class ContentValidator
             $errors['slug'][] = 'The slug is invalid.';
         } elseif ($content instanceof Page && $this->reservedSlugs->isReserved($slug)) {
             $errors['slug'][] = 'This URL is reserved by the application.';
-        } elseif ($this->publishedSlugTaken($content::class, $slug, $content)) {
+        } elseif ($content instanceof Page && $this->paths->taken($slug)) {
+            $errors['slug'][] = 'A collection entry already uses this URL.';
+        } elseif ($content instanceof Entry && $this->paths->hiddenByPage($content->collection, $slug)) {
+            $errors['slug'][] = 'A page already uses this URL.';
+        } elseif ($this->publishedSlugTaken($slug, $content, $snapshot)) {
             $errors['slug'][] = 'Another published item already uses this URL.';
         }
 
-        if (! is_array($snapshot['blocks'] ?? null) || $snapshot['blocks'] === []) {
+        if ($content instanceof Entry) {
+            // The fields may have changed since the draft was saved.
+            try {
+                $values = (array) ($snapshot['values'] ?? []);
+                $fields = $content->collection->fields();
+                $this->entryFields->validate($fields, array_intersect_key($values, array_flip(array_column($fields, 'key'))));
+            } catch (ValidationException $e) {
+                $errors = array_merge_recursive($errors, $e->errors());
+            }
+        } elseif (! is_array($snapshot['blocks'] ?? null) || $snapshot['blocks'] === []) {
             $errors['blocks'][] = 'Add some content before publishing.';
         }
 
@@ -153,21 +216,25 @@ class ContentValidator
     }
 
     /**
+     * @param  class-string<VersionedModel>  $class
      * @return list<string>
      */
-    private function allowedFields(bool $isPost): array
+    private function allowedFields(string $class): array
     {
         $common = ['title', 'slug', 'blocks', 'featured_image_id', 'seo', 'visibility', 'password', 'css_id', 'css_class'];
 
-        return $isPost
-            ? [...$common, 'excerpt', 'author_id', 'category_ids', 'tag_ids', 'toc_enabled', 'featured']
-            : [...$common, 'template', 'show_header', 'show_footer'];
+        return match ($class) {
+            Post::class => [...$common, 'excerpt', 'author_id', 'category_ids', 'tag_ids', 'toc_enabled', 'featured'],
+            Entry::class => [...$common, 'collection_id', 'excerpt', 'values', 'fields_version'],
+            default => [...$common, 'template', 'show_header', 'show_footer', 'app_roles'],
+        };
     }
 
     /**
+     * @param  class-string<VersionedModel>  $class
      * @return array<string, mixed>
      */
-    private function defaults(bool $isPost, User $actor): array
+    private function defaults(string $class, User $actor): array
     {
         $defaults = [
             'blocks' => [],
@@ -179,24 +246,27 @@ class ContentValidator
             'css_class' => null,
         ];
 
-        return $isPost
-            ? $defaults + ['excerpt' => null, 'author_id' => $actor->getKey(), 'category_ids' => [], 'tag_ids' => [], 'toc_enabled' => false, 'featured' => false]
-            : $defaults + ['template' => PageTemplate::Default->value, 'show_header' => true, 'show_footer' => true];
+        return $defaults + match ($class) {
+            Post::class => ['excerpt' => null, 'author_id' => $actor->getKey(), 'category_ids' => [], 'tag_ids' => [], 'toc_enabled' => false, 'featured' => false],
+            Entry::class => ['collection_id' => null, 'excerpt' => null, 'values' => []],
+            default => ['template' => PageTemplate::Default->value, 'show_header' => true, 'show_footer' => true, 'app_roles' => []],
+        };
     }
 
     /**
      * @param  class-string<VersionedModel>  $class
+     * @param  array<string, mixed>  $input
      * @param  array<string, mixed>|null  $previous
      * @return array<string, mixed>
      */
-    private function rules(string $class, ?VersionedModel $content, ?array $previous, User $actor): array
+    private function rules(string $class, array $input, ?VersionedModel $content, ?array $previous, User $actor): array
     {
         $hasPreviousPassword = ($previous['visibility'] ?? null) === ContentVisibility::Password->value
             && filled($previous['password_hash'] ?? null);
 
         $rules = [
             'title' => ['required', 'string', 'max:200'],
-            'slug' => ['required', 'string', 'max:120', 'regex:'.self::slugPattern($class), $this->slugRule($class, $content)],
+            'slug' => ['required', 'string', 'max:120', 'regex:'.self::slugPattern($class), $this->slugRule($class, $input, $content)],
             'blocks' => ['present', 'array'],
             'featured_image_id' => ['nullable', 'integer', 'min:1'],
             'seo' => ['array:title,description,og_title,og_description,canonical_url,noindex,og_image_id'],
@@ -207,7 +277,7 @@ class ContentValidator
             'seo.canonical_url' => ['nullable', 'string', $this->absoluteUrlRule()],
             'seo.noindex' => ['nullable', 'boolean'],
             'seo.og_image_id' => ['nullable', 'integer', 'min:1'],
-            'visibility' => ['required', Rule::in(ContentVisibility::values())],
+            'visibility' => ['required', Rule::in($class === Page::class ? ContentVisibility::values() : array_diff(ContentVisibility::values(), [ContentVisibility::SignedIn->value]))],
             'css_id' => BlockControls::idRules(),
             'css_class' => BlockControls::classRules(),
         ];
@@ -227,20 +297,24 @@ class ContentValidator
                 'toc_enabled' => ['required', 'boolean'],
                 'featured' => ['required', 'boolean'],
             ];
+        } elseif ($class === Entry::class) {
+            $rules += [
+                'excerpt' => ['nullable', 'string', 'max:500'],
+                'values' => ['present', 'array'],
+            ];
         } else {
             $rules += [
                 'template' => ['required', Rule::in(PageTemplate::values())],
                 'show_header' => ['required', 'boolean'],
                 'show_footer' => ['required', 'boolean'],
+                'app_roles' => ['array', 'list', 'max:50'],
+                'app_roles.*' => ['string', 'regex:/^[a-z][a-z0-9_]{0,39}$/'],
             ];
         }
 
         return $rules;
     }
 
-    /**
-     * @param  class-string<VersionedModel>  $class
-     */
     /**
      * The address pattern for a page or post slug: pages may be nested.
      */
@@ -249,9 +323,13 @@ class ContentValidator
         return is_a($class, Page::class, true) ? self::PAGE_SLUG_PATTERN : self::SLUG_PATTERN;
     }
 
-    private function slugRule(string $class, ?VersionedModel $content): Closure
+    /**
+     * @param  class-string<VersionedModel>  $class
+     * @param  array<string, mixed>  $input
+     */
+    private function slugRule(string $class, array $input, ?VersionedModel $content): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($class, $content): void {
+        return function (string $attribute, mixed $value, Closure $fail) use ($class, $input, $content): void {
             if (! is_string($value)) {
                 return;
             }
@@ -262,7 +340,13 @@ class ContentValidator
                 return;
             }
 
-            $taken = $class::query()
+            if ($class === Page::class && $this->paths->taken($value)) {
+                $fail('A collection entry already uses this URL.');
+
+                return;
+            }
+
+            $taken = $class::slugPeers($input)
                 ->when($content, fn ($query) => $query->whereKeyNot($content->getKey()))
                 ->where(fn ($query) => $query->where('draft_slug', $value)->orWhere('published_slug', $value))
                 ->exists();
@@ -292,11 +376,27 @@ class ContentValidator
     }
 
     /**
-     * @param  class-string<VersionedModel>  $class
+     * The collection an entry belongs to, which never changes.
+     *
+     * @throws ValidationException
      */
-    private function publishedSlugTaken(string $class, string $slug, VersionedModel $content): bool
+    private function collection(mixed $id, ?VersionedModel $content): ContentCollection
     {
-        return $class::query()
+        $collection = is_int($id) ? ContentCollection::query()->with('schema')->find($id) : null;
+
+        if ($collection === null || ($content instanceof Entry && $content->collection_id !== $collection->getKey())) {
+            throw ValidationException::withMessages(['collection_id' => 'Choose a collection for this entry.']);
+        }
+
+        return $collection;
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function publishedSlugTaken(string $slug, VersionedModel $content, array $snapshot): bool
+    {
+        return $content::slugPeers($snapshot)
             ->whereKeyNot($content->getKey())
             ->where('published_slug', $slug)
             ->exists();

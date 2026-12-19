@@ -6,17 +6,25 @@ use App\Enums\DraftStatus;
 use App\Events\Content\ContentPublished;
 use App\Events\Content\ContentUnpublished;
 use App\Models\ContentVersion;
+use App\Models\Entry;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\User;
 use App\Models\VersionedModel;
+use App\Services\Apps\AccessRules;
+use App\Services\Apps\Relationships;
+use App\Services\Automations\Definition;
+use App\Services\Automations\Outbox;
 use App\Services\Content\Exceptions\InvalidWorkflowTransition;
+use App\Services\Media\MediaUploader;
 use DateTimeInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -30,7 +38,7 @@ use Throwable;
 class ContentPublisher extends ContentService
 {
     /** @var list<class-string<VersionedModel>> */
-    public const CONTENT_TYPES = [Page::class, Post::class];
+    public const CONTENT_TYPES = [Page::class, Post::class, Entry::class];
 
     /**
      * Publish the current draft immediately. Any pending schedule is
@@ -168,7 +176,29 @@ class ContentPublisher extends ContentService
     public function trash(User $actor, VersionedModel $content): void
     {
         $this->authorize($actor, 'delete', $content);
+        $this->discard($actor, $content);
+    }
+
+    /**
+     * A member takes down an entry of their own, if the collection lets
+     * them. An editor can still restore it.
+     */
+    public function withdraw(User $member, Entry $entry): void
+    {
+        if (! app(AccessRules::class)->allowsEntry($member, $entry, 'delete')) {
+            throw new AuthorizationException;
+        }
+
+        $this->discard($member, $entry);
+    }
+
+    private function discard(User $actor, VersionedModel $content): void
+    {
         $this->assertNotTrashed($content);
+
+        if ($content instanceof Entry) {
+            app(Relationships::class)->assertFree(Entry::contentType(), $content->getKey());
+        }
 
         DB::transaction(function () use ($actor, $content) {
             $this->claim($content, null);
@@ -299,6 +329,7 @@ class ContentPublisher extends ContentService
     private function makeLive(VersionedModel $content, ContentVersion $version, ?User $actor, string $action): void
     {
         $previousSlug = $content->published_slug;
+        $first = $content->first_published_at === null;
         $cancelledSchedule = $content->scheduled_version_id !== null && $content->scheduled_version_id !== $version->getKey()
             ? $content->scheduled_version_id
             : null;
@@ -326,6 +357,17 @@ class ContentPublisher extends ContentService
         $this->audit->record($action, $actor, $content, $this->describe($content, $version) + array_filter([
             'cancelled_scheduled_version_id' => $cancelledSchedule,
         ]), $version);
+
+        try {
+            app(MediaUploader::class)->release(array_values(array_unique($this->mediaReferences->extract($version->content))));
+        } catch (ValidationException $e) {
+            // Storage trouble. On schedule, the next run tries again instead of giving up.
+            throw $actor === null ? new RuntimeException($e->getMessage(), previous: $e) : $e;
+        }
+
+        if ($content instanceof Entry) {
+            app(Outbox::class)->record(Definition::PUBLISHED, $content, ['first' => $first]);
+        }
 
         ContentPublished::dispatch(
             $content::contentType(),

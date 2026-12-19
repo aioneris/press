@@ -15,6 +15,6 @@ class CreateRedirectForChangedSlug
 
     public function handle(ContentPublished $event): void
     {
-        $this->redirects->forSlugChange($event->contentType, $event->previousSlug, $event->slug);
+        $this->redirects->forSlugChange($event->contentType, $event->previousSlug, $event->slug, $event->contentId);
     }
 }

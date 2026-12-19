@@ -48,6 +48,12 @@ final class Features
     /** Comments on blog posts (each post can also turn them off). */
     public const COMMENTS = 'features.comments';
 
+    /** Structured content such as properties or jobs. Off until somebody wants it. */
+    public const COLLECTIONS = 'features.collections';
+
+    /** Members sign in and work with collections: roles, forms, records and their own pages. */
+    public const APPS = 'features.apps';
+
     public const PUBLIC_SEARCH = 'features.public_search';
 
     public const DARK_MODE = 'features.dark_mode';
@@ -77,6 +83,8 @@ final class Features
         self::NEWSLETTER => false,
         self::CONTACT_FORMS => true,
         self::COMMENTS => true,
+        self::COLLECTIONS => false,
+        self::APPS => false,
         self::PUBLIC_SEARCH => true,
         self::DARK_MODE => true,
         self::ANALYTICS => true,
@@ -97,6 +105,8 @@ final class Features
         'newsletter' => self::NEWSLETTER,
         'contact_forms' => self::CONTACT_FORMS,
         'comments' => self::COMMENTS,
+        'collections' => self::COLLECTIONS,
+        'apps' => self::APPS,
         'public_search' => self::PUBLIC_SEARCH,
         'dark_mode' => self::DARK_MODE,
         'analytics' => self::ANALYTICS,
@@ -175,6 +185,7 @@ final class Features
             'billing' => self::billing(),
             'social_login' => self::socialProviders() !== [],
             'magic_link' => self::emailSignIn(),
+            'apps' => self::apps(),
             default => isset(self::MODULES[$module]) && self::enabled(self::MODULES[$module]),
         };
     }
@@ -195,6 +206,15 @@ final class Features
     public static function billing(): bool
     {
         return (bool) config('billing.enabled') && self::enabled(self::BILLING) && self::memberAccounts();
+    }
+
+    /**
+     * Members working with the website's collections. Needs the collections
+     * themselves and member accounts.
+     */
+    public static function apps(): bool
+    {
+        return self::enabled(self::APPS) && self::enabled(self::COLLECTIONS) && self::memberAccounts();
     }
 
     /**
