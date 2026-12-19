@@ -10,6 +10,7 @@ use App\Http\Middleware\MaintenanceModeEnabled;
 use App\Http\Middleware\RedirectMissingPages;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\TrackPageView;
+use App\Http\Middleware\UseOwnAddress;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -24,6 +25,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->append(UseOwnAddress::class);
+
+        // Changing or resetting a password signs out every other browser, on every page.
+        $middleware->authenticateSessions();
+
         $middleware->web(append: [
             ApplyDesignPreview::class,
             HandleInertiaRequests::class,

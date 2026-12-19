@@ -54,6 +54,10 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Other hosts this site answers on, such as www.example.com. Requests for
+    // any other host get links to APP_URL (App\Http\Middleware\UseOwnAddress).
+    'hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env('APP_HOSTS', ''))))),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

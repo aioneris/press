@@ -185,6 +185,22 @@ test('seeding a fresh database turns setup on, but not for a site that has conte
     expect(SetUp::pending())->toBeFalse();
 });
 
+test('seeding a site in use never brings back the accounts with the public password', function () {
+    freshInstall();
+    $owner = User::where('email', StarterAccounts::ADMIN)->firstOrFail();
+    $owner->forceFill(['email' => 'owner@example.com', 'password' => 'A-real-secret-99', 'must_change_password' => false])->save();
+    StarterAccounts::removeUnusedMembers($owner);
+
+    $this->seed(DatabaseSeeder::class);
+    expect(User::withTrashed()->whereIn('email', [StarterAccounts::ADMIN, ...StarterAccounts::MEMBERS])->exists())->toBeFalse();
+
+    // Nor when the site has been set up and its last super admin is gone.
+    Setting::query()->updateOrCreate(['key' => SetUp::SETTING], ['value' => 'true', 'type' => 'boolean', 'group' => 'siteSettings']);
+    $owner->syncRoles([]);
+    $this->seed(DatabaseSeeder::class);
+    expect(User::withTrashed()->where('email', StarterAccounts::ADMIN)->exists())->toBeFalse();
+});
+
 test('setup removes the demo members, whose password is public, unless someone took one over', function () {
     freshInstall();
     expect(User::query()->whereIn('email', StarterAccounts::MEMBERS)->count())->toBe(2);

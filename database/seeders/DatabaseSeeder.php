@@ -55,27 +55,36 @@ class DatabaseSeeder extends Seeder
             'guard_name' => 'web',
         ]);
 
+        $adminUser = User::query()->whereHas('roles', fn ($query) => $query->whereKey($adminRole->getKey()))->oldest('id')->first();
+
         // Starter accounts share the password "password" so a fresh download
         // can be explored immediately. In production they must choose a new
-        // password before doing anything else (RequirePasswordChange).
-        $adminUser = $this->starterAccount(StarterAccounts::ADMIN, 'Admin User');
-        $adminUser->markEmailAsVerified();
-        $adminUser->syncRoles([$adminRole]);
+        // password before doing anything else (RequirePasswordChange). Never
+        // on a site in use: the password is public, so seeding again would
+        // hand anyone a super admin account.
+        if ($adminUser === null && ! Setting::getBooleanValue(SetUp::SETTING, false)) {
+            $adminUser = $this->starterAccount(StarterAccounts::ADMIN, 'Admin User');
+            $adminUser->markEmailAsVerified();
+            $adminUser->syncRoles([$adminRole]);
 
-        // Demo members for trying the member area; setup removes them.
-        foreach (StarterAccounts::MEMBERS as $number => $email) {
-            $this->starterAccount($email, 'User '.['One', 'Two'][$number])->syncRoles([$userRole]);
+            // Demo members for trying the member area; setup removes them.
+            foreach (StarterAccounts::MEMBERS as $number => $email) {
+                $this->starterAccount($email, 'User '.['One', 'Two'][$number])->syncRoles([$userRole]);
+            }
         }
 
         if ((bool) config('billing.enabled')) {
             $this->call(BillingSeeder::class);
         }
 
-        // A new site starts with a real, editable homepage (Website › Pages › Home).
-        app(StarterHomepage::class)->installIfNew($adminUser);
+        // Content is written in an administrator's name.
+        if ($adminUser !== null) {
+            // A new site starts with a real, editable homepage (Website › Pages › Home).
+            app(StarterHomepage::class)->installIfNew($adminUser);
 
-        // The site's styling follows its template's CSS file until someone edits it in Design.
-        app(TemplateStyling::class)->sync($adminUser, app(StarterHomepage::class)->template());
+            // The site's styling follows its template's CSS file until someone edits it in Design.
+            app(TemplateStyling::class)->sync($adminUser, app(StarterHomepage::class)->template());
+        }
 
         // The error pages (404, 403 ...), with default text to edit.
         ErrorPage::ensureAll();
