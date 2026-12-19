@@ -2,7 +2,7 @@
     "name": "aioneris/press-ai",
     "description": "Build a Press by C website with your own AI: Anthropic, OpenAI or a private, self-hosted model. Your key, your data.",
     "type": "library",
-    "license": "MIT",
+    "license": "AGPL-3.0-only",
     "require": {
         "php": "^8.3",
         "anthropic-ai/sdk": "^1.20",

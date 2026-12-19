@@ -12,7 +12,7 @@ Your website, your server, your data. Press by C is built so that nothing about 
 - **Your own AI, if you want it.** **Website › Build with AI** builds a site from a description using a provider account you already have (Anthropic or OpenAI) or a private model you run yourself (Ollama, vLLM, LM Studio or any OpenAI-compatible server). Requests go straight from your server to the provider you choose, with your key. Press by C runs no AI service in between and never sees your descriptions, keys or content. See [packages/press-ai](packages/press-ai/README.md).
 - **Secrets stay encrypted.** Settings entered in the admin, including API keys for email, storage, payments and AI, are stored encrypted in your own database. AI keys are write-only: once saved they can be replaced or removed, never read back.
 - **Only the services you choose.** Third-party services (email delivery, cloud storage, payments, external analytics, stock photos, AI) are optional, and each one uses your own account.
-- **Open source.** MIT licensed, so you can read exactly what it does with your data.
+- **Open source.** Licensed under the [GNU Affero General Public License v3.0 only](LICENSE.md).
 
 **[Read the documentation](https://pressbyc.com)** for the full installation guide and instructions for using Press by C.
 

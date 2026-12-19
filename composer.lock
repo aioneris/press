@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/press-ai",
-                "reference": "4af5fd1dfea22599d3a4495f11186dc5745ef69a"
+                "reference": "579dab29f768922e1bd4f73400cc42a2118ca322"
             },
             "require": {
                 "anthropic-ai/sdk": "^1.20",
@@ -35,7 +35,7 @@
                 }
             },
             "license": [
-                "MIT"
+                "AGPL-3.0-only"
             ],
             "description": "Build a Press by C website with your own AI: Anthropic, OpenAI or a private, self-hosted model. Your key, your data.",
             "transport-options": {

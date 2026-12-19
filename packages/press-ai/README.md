@@ -111,4 +111,4 @@ vendor/bin/pint packages/press-ai
 
 ## License
 
-MIT, like Press by C.
+Press AI shares the [GNU Affero General Public License v3.0 only](LICENSE.md) with Press by C.

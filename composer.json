@@ -3,7 +3,7 @@
     "type": "project",
     "description": "Press by C: a privacy-first, self-hosted content management system and website builder built on Laravel.",
     "homepage": "https://pressbyc.com",
-    "license": "MIT",
+    "license": "AGPL-3.0-only",
     "require": {
         "php": "^8.3",
         "bezhansalleh/filament-shield": "^4.0",
