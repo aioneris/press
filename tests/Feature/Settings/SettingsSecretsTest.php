@@ -5,6 +5,7 @@ use App\Models\AuditEvent;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -79,6 +80,7 @@ test('staff who may change settings do not see or change credentials', function 
         ->set('data.social.google.client_id', 'attacker')
         ->set('data.storage.bucket', 'attacker')
         ->set('data.payments.stripe.secret_key', 'sk_attacker')
+        ->set('data.logging.zinalog.url', 'https://attacker.example')
         ->call('submit')
         ->assertHasNoErrors();
 
@@ -87,7 +89,21 @@ test('staff who may change settings do not see or change credentials', function 
         ->and(Setting::getValue('email.resend.api_key'))->toBe('re_saved_secret')
         ->and(Setting::getValue('payments.stripe.secret_key'))->toBe('sk_live_saved_secret')
         ->and(Setting::getValue('social.google.client_id'))->not->toBe('attacker')
-        ->and(Setting::getValue('storage.bucket'))->not->toBe('attacker');
+        ->and(Setting::getValue('storage.bucket'))->not->toBe('attacker')
+        ->and(Setting::getValue('logging.zinalog.url'))->not->toBe('https://attacker.example');
 
     $page->call('sendTestEmail')->assertForbidden();
+});
+
+test('testing Zinalog never sends the saved key to another server', function () {
+    Http::fake();
+    storeSecret('logging.zinalog.url', 'https://logs.example');
+    storeSecret('logging.zinalog.api_key', 'saved-key');
+    $this->actingAs(cmsUser('admin'));
+
+    Livewire::test(SiteSettings::class)->set('data.logging.zinalog.url', 'https://other.example')->call('testZinalog');
+    Http::assertNothingSent();
+
+    Livewire::test(SiteSettings::class)->call('testZinalog');
+    Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://logs.example'));
 });

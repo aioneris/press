@@ -6,6 +6,9 @@ use App\Actions\Settings\UpdateSettings;
 use App\Livewire\Admin\UpdatesPanel;
 use App\Models\Page as WebsitePage;
 use App\Models\Setting;
+use App\Monitoring\Zinalog\Delivery;
+use App\Monitoring\Zinalog\Zinalog;
+use App\Monitoring\Zinalog\ZinalogSettings;
 use App\Services\Analytics\AnalyticsIntegrations;
 use App\Services\Audit\AuditLogger;
 use App\Services\Mail\MailDeliveryTest;
@@ -76,6 +79,7 @@ class SiteSettings extends Page implements HasForms
         'payments.stripe.webhook_secret',
         'payments.paystack.secret_key',
         'storage.secret',
+        ZinalogSettings::API_KEY,
     ];
 
     /** this flag drives your button-disabled checks */
@@ -164,9 +168,9 @@ class SiteSettings extends Page implements HasForms
             Arr::set($payload, AnalyticsIntegrations::PROVIDER, 'none');
         }
 
-        // Storage and payment settings added after the site was installed
-        // start from their defaults (provider, billing currency).
-        foreach (['storageSettings', 'paymentGateways'] as $group) {
+        // Storage, payment and logging settings added after the site was installed
+        // start from their defaults (provider, billing currency, level).
+        foreach (['storageSettings', 'paymentGateways', 'loggingSettings'] as $group) {
             foreach ((array) config("site-defaults.{$group}", []) as $key => $default) {
                 if (! Arr::has($payload, $key) && is_array($default) && array_key_exists('value', $default)) {
                     Arr::set($payload, $key, $default['value']);
@@ -818,6 +822,52 @@ class SiteSettings extends Page implements HasForms
                                     ])->columnSpanFull(),
                                 ]),
                         ])->icon('heroicon-o-cloud')->visible(fn () => self::canManageCredentials()),
+                    Tab::make('Logging')->label(__('message.logging_tab'))
+                        ->schema([
+                            Section::make('Zinalog')
+                                ->icon('heroicon-o-bug-ant')
+                                ->description(__('message.zinalog_helper'))
+                                ->columns(2)
+                                ->schema([
+                                    Toggle::make(ZinalogSettings::ENABLED)
+                                        ->label(__('message.zinalog_enabled'))
+                                        ->helperText(__('message.zinalog_enabled_helper'))
+                                        ->live()
+                                        ->columnSpanFull(),
+                                    TextInput::make(ZinalogSettings::URL)
+                                        ->label(__('message.zinalog_url'))
+                                        ->helperText(__('message.zinalog_url_helper'))
+                                        ->placeholder('https://zinalog.example.com')
+                                        ->rule('url:http,https')
+                                        ->maxLength(255)
+                                        ->required(fn (Get $get) => (bool) $get(ZinalogSettings::ENABLED)),
+                                    self::secretInput(ZinalogSettings::API_KEY)
+                                        ->label(__('message.zinalog_api_key'))
+                                        ->helperText(__('message.zinalog_api_key_helper'))
+                                        ->maxLength(255)
+                                        ->required(fn (Get $get) => (bool) $get(ZinalogSettings::ENABLED) && ! self::isSaved(ZinalogSettings::API_KEY)),
+                                    TextInput::make(ZinalogSettings::SERVICE)
+                                        ->label(__('message.zinalog_service'))
+                                        ->helperText(__('message.zinalog_service_helper'))
+                                        ->placeholder(fn () => ZinalogSettings::service(''))
+                                        ->maxLength(100),
+                                    Select::make(ZinalogSettings::LEVEL)
+                                        ->label(__('message.zinalog_level'))
+                                        ->options([
+                                            'error' => __('message.zinalog_level_error'),
+                                            'warning' => __('message.zinalog_level_warning'),
+                                            'info' => __('message.zinalog_level_info'),
+                                        ])
+                                        ->selectablePlaceholder(false),
+                                    Actions::make([
+                                        FormAction::make('testZinalog')
+                                            ->label(__('message.zinalog_test'))
+                                            ->icon('heroicon-m-signal')
+                                            ->color('gray')
+                                            ->action(fn () => $this->testZinalog()),
+                                    ])->columnSpanFull(),
+                                ]),
+                        ])->icon('heroicon-o-bug-ant')->visible(fn () => self::canManageCredentials()),
                     Tab::make('Updates')
                         ->icon('heroicon-o-arrow-up-circle')
                         ->badge(fn () => app(UpdateManager::class)->updateWaiting() ? 'New' : null)
@@ -851,7 +901,7 @@ class SiteSettings extends Page implements HasForms
     private function belongsToCredentials(string $key): bool
     {
         return ! static::canManageCredentials()
-            && (Str::startsWith($key, ['social.', 'email.', 'payments.', 'storage.']) || $key === Features::SOCIAL_LOGIN);
+            && (Str::startsWith($key, ['social.', 'email.', 'payments.', 'storage.', 'logging.']) || $key === Features::SOCIAL_LOGIN);
     }
 
     private static function isSaved(string $key): bool
@@ -919,6 +969,52 @@ class SiteSettings extends Page implements HasForms
         Notification::make()
             ->title(__('message.storage_test_passed'))
             ->success()
+            ->send();
+    }
+
+    /**
+     * Send a test error with the Zinalog details as currently entered (saved or not).
+     */
+    public function testZinalog(): void
+    {
+        abort_unless(static::canManageCredentials(), 403);
+
+        $url = (string) Arr::get($this->data, ZinalogSettings::URL);
+        $apiKey = (string) Arr::get($this->data, ZinalogSettings::API_KEY);
+
+        // The saved key is only sent to the server it was saved for.
+        if ($apiKey === '' && trim($url) === trim((string) Setting::getValue(ZinalogSettings::URL))) {
+            $apiKey = (string) Setting::getValue(ZinalogSettings::API_KEY);
+        }
+
+        if (blank($apiKey) || ! Str::isUrl(trim($url), ['http', 'https'])) {
+            Notification::make()->title(__('message.zinalog_test_incomplete'))->warning()->send();
+
+            return;
+        }
+
+        [$outcome, $status] = app(Zinalog::class)->test($url, $apiKey, (string) Arr::get($this->data, ZinalogSettings::SERVICE));
+
+        if ($outcome === Delivery::Logged) {
+            Notification::make()
+                ->title(__('message.zinalog_test_passed'))
+                ->body(__('message.zinalog_test_passed_helper'))
+                ->success()
+                ->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->title(__('message.zinalog_test_failed'))
+            ->body(match (true) {
+                $status === 403 => __('message.zinalog_test_forbidden'),
+                $outcome === Delivery::Unauthorised => __('message.zinalog_test_unauthorised'),
+                $outcome === Delivery::RateLimited => __('message.zinalog_test_rate_limited'),
+                $outcome === Delivery::Unreachable => __('message.zinalog_test_unreachable'),
+                default => __('message.zinalog_test_rejected', ['status' => $status]),
+            })
+            ->danger()
             ->send();
     }
 
