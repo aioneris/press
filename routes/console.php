@@ -4,6 +4,7 @@ use App\Jobs\ExportWebsite;
 use App\Jobs\QueueHeartbeat;
 use App\Models\AccountEvent;
 use App\Services\Analytics\AnalyticsReport;
+use App\Services\Automations\Automations;
 use App\Services\Billing\WebhookService;
 use App\Services\Comments\Comments;
 use App\Services\Operations\HealthChecks;
@@ -24,6 +25,10 @@ Artisan::command('billing:webhooks:retry {--max-retries=3}', function (WebhookSe
 Schedule::command('billing:webhooks:retry')->everyFiveMinutes()->withoutOverlapping();
 
 Schedule::command('content:publish-scheduled')->everyMinute()->withoutOverlapping()->onOneServer();
+// Apps: automations that are due, and what the queue missed. The lock ends by itself if a run is cut short.
+Schedule::command('app:automations')->everyMinute()->withoutOverlapping(5)->onOneServer();
+Schedule::call(fn () => app(Automations::class)->prune())->dailyAt('04:45')->name('app:prune-automations')->onOneServer();
+
 Schedule::command('content:prune-revisions')->daily()->onOneServer();
 
 // Rebuild the site search index nightly, in case anything slipped past the events.

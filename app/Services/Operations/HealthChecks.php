@@ -49,6 +49,21 @@ class HealthChecks
         return collect($this->run())->doesntContain(fn (array $check) => $check['status'] === 'failed');
     }
 
+    /**
+     * What automations need and is not running, in words for staff.
+     *
+     * @return list<string>
+     */
+    public function backgroundProblems(): array
+    {
+        $checks = [$this->guard('scheduler', 'Scheduler', fn () => $this->scheduler()), $this->guard('queue', 'Queue', fn () => $this->queue())];
+
+        return array_values(array_map(
+            fn (array $check) => "{$check['label']}: {$check['message']}",
+            array_filter($checks, fn (array $check) => $check['status'] === 'failed' || ($check['status'] === 'warning' && ! Cache::has($check['key'] === 'queue' ? self::QUEUE_HEARTBEAT : self::SCHEDULER_HEARTBEAT))),
+        ));
+    }
+
     /** Called by the scheduler every minute. */
     public static function recordSchedulerHeartbeat(): void
     {
