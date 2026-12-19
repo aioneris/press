@@ -7,7 +7,8 @@ use App\Models\ContentVersion;
 use App\Models\CustomerSubscription;
 use App\Models\User;
 use App\Models\VersionedModel;
-use App\Services\Billing\ManualPaymentMethods;
+use App\Services\Apps\AccessRules;
+use App\Support\Features;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -28,13 +29,19 @@ class ContentAccess
 
     public const SUBSCRIPTION_REQUIRED = 'subscription_required';
 
+    public const SIGN_IN_REQUIRED = 'sign_in_required';
+
+    public const ROLE_REQUIRED = 'role_required';
+
     private const SESSION_KEY = 'content_access';
+
+    public function __construct(private readonly AccessRules $rules) {}
 
     /**
      * Public and unlisted content locked to plans, and "Subscribers only"
      * content, need a matching subscription. Staff who can edit it get in.
      *
-     * @return self::ALLOWED|self::PASSWORD_REQUIRED|self::FORBIDDEN|self::SUBSCRIPTION_REQUIRED
+     * @return self::ALLOWED|self::PASSWORD_REQUIRED|self::FORBIDDEN|self::SUBSCRIPTION_REQUIRED|self::SIGN_IN_REQUIRED|self::ROLE_REQUIRED
      */
     public function decide(Request $request, VersionedModel $content, ContentVersion $version): string
     {
@@ -42,8 +49,54 @@ class ContentAccess
             ContentVisibility::Public, ContentVisibility::Unlisted => $this->planIds($content) === [] ? self::ALLOWED : $this->subscriptionAccess($request, $content),
             ContentVisibility::Members => $this->subscriptionAccess($request, $content),
             ContentVisibility::Password => $this->hasPasswordAccess($request, $content, $version) ? self::ALLOWED : self::PASSWORD_REQUIRED,
+            ContentVisibility::SignedIn => $this->appAccess($request->user(), $content, $version),
             ContentVisibility::Private => $request->user()?->can('view', $content) ? self::ALLOWED : self::FORBIDDEN,
         };
+    }
+
+    /**
+     * Whether somebody may open a screen of the app. With apps switched off
+     * only staff who can see the page in the admin panel get in.
+     *
+     * @return self::ALLOWED|self::FORBIDDEN|self::SIGN_IN_REQUIRED|self::ROLE_REQUIRED
+     */
+    public function appAccess(?User $user, VersionedModel $content, ContentVersion $version): string
+    {
+        if ($user?->can('view', $content)) {
+            return self::ALLOWED;
+        }
+
+        if (! Features::apps()) {
+            return self::FORBIDDEN;
+        }
+
+        $member = AccessRules::member($user);
+
+        if ($member === null) {
+            return self::SIGN_IN_REQUIRED;
+        }
+
+        return $this->isFor($member, $version) ? self::ALLOWED : self::ROLE_REQUIRED;
+    }
+
+    /**
+     * Whether a screen is meant for this member: no roles, or one of theirs.
+     */
+    public function isFor(User $member, ContentVersion $version): bool
+    {
+        $roles = self::appRoles($version);
+
+        return AccessRules::member($member) !== null && ($roles === [] || array_intersect($roles, $this->rules->roles($member)) !== []);
+    }
+
+    /**
+     * Keys of the app roles a screen is for. Empty: anyone signed in.
+     *
+     * @return list<string>
+     */
+    public static function appRoles(ContentVersion $version): array
+    {
+        return array_values(array_filter((array) $version->get('app_roles', []), is_string(...)));
     }
 
     /**
@@ -84,22 +137,11 @@ class ContentAccess
 
         $subscribed = CustomerSubscription::query()
             ->where('user_id', $user->id)
-            ->whereIn('status', ['active', 'trialing', 'past_due'])
-            ->whereNull('ended_at')
-            ->where(fn ($q) => $q->whereNull('current_period_end')->orWhere('current_period_end', '>', now()->subDays($this->graceDays())))
+            ->entitled()
             ->when($plans !== [], fn ($q) => $q->whereIn('plan_id', $plans))
             ->exists();
 
         return $subscribed ? self::ALLOWED : self::SUBSCRIPTION_REQUIRED;
-    }
-
-    private function graceDays(): int
-    {
-        try {
-            return app(ManualPaymentMethods::class)->graceDays();
-        } catch (\Throwable) {
-            return 0;
-        }
     }
 
     public function visibility(ContentVersion $version): ContentVisibility
@@ -113,7 +155,7 @@ class ContentAccess
      */
     public function isRestricted(ContentVersion $version, ?VersionedModel $content = null): bool
     {
-        return in_array($this->visibility($version), [ContentVisibility::Password, ContentVisibility::Private, ContentVisibility::Members], true)
+        return in_array($this->visibility($version), [ContentVisibility::Password, ContentVisibility::Private, ContentVisibility::Members, ContentVisibility::SignedIn], true)
             || ($content !== null && $this->planIds($content) !== []);
     }
 

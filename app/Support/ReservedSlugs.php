@@ -31,7 +31,9 @@ final class ReservedSlugs
     {
         $fromRoutes = collect($this->router->getRoutes()->getRoutes())
             ->map(fn ($route) => strtolower(explode('/', trim($route->uri(), '/'))[0]))
-            ->reject(fn (string $segment) => $segment === '' || str_starts_with($segment, '{'));
+            ->reject(fn (string $segment) => $segment === '' || str_starts_with($segment, '{'))
+            // Without apps, /account is free for a page (see AccountController).
+            ->reject(fn (string $segment) => $segment === 'account' && ! Features::apps());
 
         return collect(config('cms.reserved_slugs', []))
             ->map(fn (string $slug) => strtolower($slug))

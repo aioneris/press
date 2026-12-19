@@ -22,6 +22,12 @@ enum ContentVisibility: string
      */
     case Members = 'members';
 
+    /**
+     * A screen of the website's app: anyone signed in, or only members with
+     * one of the page's app roles. Pages only; never listed or indexed.
+     */
+    case SignedIn = 'signed_in';
+
     public function isListed(): bool
     {
         return $this === self::Public;
