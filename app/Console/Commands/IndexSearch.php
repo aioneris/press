@@ -15,7 +15,7 @@ class IndexSearch extends Command
     {
         $count = $index->rebuild();
 
-        $this->info("Indexed {$count} pages and posts.");
+        $this->info("Indexed {$count} pages, posts and entries.");
 
         return self::SUCCESS;
     }

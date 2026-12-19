@@ -65,6 +65,102 @@ export interface BlockSettings {
     visibility?: 'all' | 'desktop' | 'mobile';
 }
 
+export type EntryFieldType =
+    'text' | 'rich_text' | 'number' | 'money' | 'boolean' | 'date' | 'datetime' | 'choice' | 'email' | 'url' | 'image' | 'file' | 'relationship';
+
+/** One field of a collection entry, ready to show (App\Services\Collections\EntryFields::present). */
+export interface EntryField {
+    key: string;
+    label: string;
+    type: EntryFieldType;
+    text: string | null;
+    html: string | null;
+    image: PublicImage | null;
+    url: string | null;
+    /** Of a relationship: the linked items, without an address when the visitor has nothing to open. */
+    links?: { label: string; url: string | null }[];
+}
+
+export interface EntryCard {
+    id: number;
+    title: string;
+    /** Null when the collection's entries have no pages. */
+    url: string | null;
+    summary: string | null;
+    image: PublicImage | null;
+    fields: EntryField[];
+}
+
+export interface EntryFilter {
+    key: string;
+    label: string;
+    control: 'select' | 'number_range' | 'date_range';
+    options: { value: string; label: string }[];
+    value: string | null;
+    min: string | null;
+    max: string | null;
+}
+
+/** Search, filters, sorting and paging of a list (App\Services\Collections\EntryListings). */
+export interface ListingControlsData {
+    search: { value: string } | null;
+    filters: EntryFilter[];
+    sort: { value: string; options: { value: string; label: string }[] } | null;
+}
+
+export type ListingPagesData = { current: number; last: number } | null;
+
+/** A measure of records (App\Services\Apps\RecordTotals). The value is null when there is nothing to measure. */
+export interface Total {
+    value: number | null;
+    text: string;
+}
+
+/** A form for a record or entry (App\Services\Apps\AppBlocks). */
+export interface AppForm {
+    action: string;
+    /** Null in previews, where nothing can be sent. */
+    token: string | null;
+    fields: AppFormField[];
+    submit_label: string;
+    guest: boolean;
+    captcha_site_key: string | null;
+}
+
+export interface AppFormField {
+    key: string;
+    label: string;
+    type: EntryFieldType;
+    help: string | null;
+    required: boolean;
+    options: { value: string; label: string }[];
+    multiple: boolean;
+    value: string | boolean | string[] | null;
+    /** The file kept now, for image and file fields. */
+    file: { name: string; url: string | null } | null;
+}
+
+export interface ItemStatus {
+    label: string;
+    tone: 'plain' | 'good' | 'waiting';
+}
+
+export interface AppItem {
+    id: number;
+    title: string;
+    status: ItemStatus | null;
+    date: string | null;
+    /** An editor's answer to the member who sent this in. */
+    note: string | null;
+    fields: EntryField[];
+    live_url: string | null;
+    lock_version: number;
+    moves: { key: string; label: string }[];
+    move_action: string;
+    edit: AppForm | null;
+    delete_action: string | null;
+}
+
 export interface BlockDataMap {
     hero: {
         variant: 'centered' | 'split' | 'background_image';
@@ -174,6 +270,65 @@ export interface BlockDataMap {
         intro: string | null;
         posts: PostSummary[];
         more: PublicLink | null;
+    };
+    collection_list: {
+        variant: 'grid' | 'list';
+        heading: string | null;
+        intro: string | null;
+        columns: 2 | 3 | 4;
+        entries: EntryCard[];
+        empty_text: string;
+        total: number;
+        filtered: boolean;
+        /** Start of this list's query parameters, such as "homes_". */
+        param: string;
+        controls: ListingControlsData;
+        pages: ListingPagesData;
+    };
+    entry_fields: { variant: 'details' | 'content'; heading: string | null; fields: EntryField[] };
+    breadcrumbs: { items: { name: string; url: string | null }[] };
+    record_form: {
+        heading: string | null;
+        intro: string | null;
+        /** Why there is no form for this visitor, and what they can do about it. */
+        notice: { text: string; link: PublicLink | null } | null;
+        form: AppForm | null;
+    };
+    record_list: {
+        variant: 'cards' | 'table';
+        heading: string | null;
+        intro: string | null;
+        items: { id: number; title: string; url: string | null; status: ItemStatus | null; date: string | null; fields: EntryField[] }[];
+        empty_text: string;
+        total: number;
+        filtered: boolean;
+        param: string;
+        controls: ListingControlsData;
+        pages: ListingPagesData;
+    };
+    record_detail: {
+        heading: string | null;
+        back_url: string;
+        /** Null when the address names something the visitor may not see, or that is gone. */
+        item: AppItem | null;
+    };
+    record_numbers: { heading: string | null; intro: string | null; items: ({ label: string } & Total)[] };
+    record_chart: {
+        variant: 'bars' | 'line' | 'table';
+        heading: string | null;
+        intro: string | null;
+        empty_text: string;
+        /** Name of the file to download, without its extension. Null: no download. */
+        download: string | null;
+        /** Whether each row is a stretch of time, in order. */
+        dates: boolean;
+        group_label: string;
+        measure_label: string;
+        currency: string | null;
+        /** A long label to read, and a short one for the axis. */
+        rows: ({ label: string; short: string } & Total)[];
+        total: { label: string } & Total;
+        empty: boolean;
     };
     author: {
         heading: string | null;
@@ -392,5 +547,7 @@ export interface SiteDesign {
 export interface DesignPreviewBanner {
     label: string;
     mode: 'draft' | 'link';
+    /** The previewed design is the published one, so there is nothing to announce. */
+    live: boolean;
     exit_url: string;
 }

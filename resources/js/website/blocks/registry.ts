@@ -2,9 +2,12 @@ import type { BlockType } from '@/types/website';
 import type { ComponentType } from 'react';
 import AnnouncementBlock from './announcement';
 import AuthorBlock from './author';
+import BreadcrumbsBlock from './breadcrumbs';
 import CallToActionBlock from './call-to-action';
 import CalloutBlock from './callout';
+import CollectionListBlock from './collection-list';
 import ContactDetailsBlock from './contact-details';
+import EntryFieldsBlock from './entry-fields';
 import FaqBlock from './faq';
 import FeatureGridBlock from './feature-grid';
 import FilesBlock from './files';
@@ -18,6 +21,11 @@ import OpeningHoursBlock from './opening-hours';
 import PortfolioBlock from './portfolio';
 import PostListBlock from './post-list';
 import PricingTableBlock from './pricing-table';
+import RecordChartBlock from './record-chart';
+import RecordDetailBlock from './record-detail';
+import RecordFormBlock from './record-form';
+import RecordListBlock from './record-list';
+import RecordNumbersBlock from './record-numbers';
 import ReusableSectionBlock from './reusable-section';
 import RichTextBlock from './rich-text';
 import SectionBlock from './section';
@@ -66,4 +74,12 @@ export const blockComponents: { [K in Exclude<BlockType, 'unsupported'>]: Compon
     author: AuthorBlock,
     table_of_contents: TableOfContentsBlock,
     pricing_table: PricingTableBlock,
+    collection_list: CollectionListBlock,
+    entry_fields: EntryFieldsBlock,
+    breadcrumbs: BreadcrumbsBlock,
+    record_form: RecordFormBlock,
+    record_list: RecordListBlock,
+    record_numbers: RecordNumbersBlock,
+    record_chart: RecordChartBlock,
+    record_detail: RecordDetailBlock,
 };

@@ -25,8 +25,19 @@ final class BlockControls
 
     public const IDENTITY = ['anchor', 'css_class'];
 
+    /**
+     * Who a block is for, in a website with an app. Checked on the server:
+     * others never receive the block (App\Services\Apps\BlockAudience).
+     */
+    public const AUDIENCE = 'audience';
+
+    public const AUDIENCE_PATTERN = '/^(?:guests|members|owner|(?:role|status):[a-z][a-z0-9_]{0,39})$/';
+
     /** An HTML id: lowercase, starts with a letter, usable as #id in links and CSS. */
     public const ID_PATTERN = '/^[a-z][a-z0-9-]*$/';
+
+    /** An address on this website, such as "/my-jobs". */
+    public const PAGE_PATTERN = '#^/(?![/\\\\])[^\s\\\\]*$#';
 
     /** One or more CSS class names separated by spaces, e.g. "promo dark-card". */
     public const CLASS_PATTERN = '/^-?[A-Za-z_][A-Za-z0-9_-]*(?: -?[A-Za-z_][A-Za-z0-9_-]*)*$/';
@@ -67,6 +78,7 @@ final class BlockControls
             $rules[$control] = match ($control) {
                 'anchor' => self::idRules(),
                 'css_class' => self::classRules(),
+                self::AUDIENCE => ['nullable', 'string', 'regex:'.self::AUDIENCE_PATTERN],
                 default => ['nullable', Rule::in(self::OPTIONS[$control])],
             };
         }

@@ -54,7 +54,8 @@ class PageController extends Controller
         $page = Page::query()->live()->with('publishedVersion')->where('published_slug', $slug)->first();
 
         if (! $page || ! $page->publishedVersion) {
-            abort(404);
+            // No page has this address: it may be an entry of a collection.
+            return app(EntryController::class)->at($request, $slug) ?? abort(404);
         }
 
         if ($this->homepage->isHomepage($page) && $this->homepage->isEligible($page)) {

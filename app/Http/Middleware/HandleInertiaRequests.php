@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\AppNotification;
 use App\Models\Setting;
 use App\Services\Analytics\AnalyticsIntegrations;
 use App\Services\Design\Navigation;
@@ -103,6 +104,10 @@ class HandleInertiaRequests extends Middleware
             'error' => fn () => session('error'),
             // Which website form was just sent, and its thank-you message.
             'formSubmitted' => fn () => session('form_submitted'),
+            // What just happened in the website's app, and the block to say it in (null: the top of the page).
+            'appNotice' => fn () => session('app_notice'),
+            // Messages of the website's app the member has not read, for the header.
+            'unreadMessages' => fn () => $request->user() !== null && self::isWebsitePage($request) && Features::apps() ? AppNotification::unread($request->user()) : 0,
             // Route list for ziggy's route() during server-side rendering.
             'ziggy' => fn () => [
                 ...(new Ziggy)->toArray(),
@@ -111,13 +116,18 @@ class HandleInertiaRequests extends Middleware
         ];
     }
 
+    /** Website pages, and error pages, which have no route. */
+    private static function isWebsitePage(Request $request): bool
+    {
+        return $request->routeIs('home', 'website.*', 'blog.*') || $request->attributes->has('design.preview') || $request->route() === null;
+    }
+
     /**
      * @return array<string, mixed>|null
      */
     private function design(Request $request): ?array
     {
-        // Website pages (and error pages, which have no route) only.
-        if (! $request->routeIs('home', 'website.*', 'blog.*') && ! $request->attributes->has('design.preview') && $request->route() !== null) {
+        if (! self::isWebsitePage($request)) {
             return null;
         }
 

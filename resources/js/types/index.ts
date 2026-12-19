@@ -47,6 +47,10 @@ export interface SharedData {
     maintenanceMessage?: string | null;
     /** The website form just sent, with its thank-you message. */
     formSubmitted?: { form: number; message: string } | null;
+    /** What just happened in the website's app, and the block to say it in (null: at the edge of the window). */
+    appNotice?: { block: string | null; message: string } | null;
+    /** Messages in the member's account not read yet. */
+    unreadMessages?: number;
     features: Features;
     quote: { message: string; author: string };
     auth: Auth;

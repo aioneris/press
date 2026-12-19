@@ -210,3 +210,21 @@ function publishedPage(User $actor, string $slug, array $blocks): Page
 
     return $page->fresh();
 }
+
+test('the export dialog keeps its buttons on the screen, however much there is to choose', function () {
+    foreach (range(1, 20) as $number) {
+        publishedPage($this->admin, "guide-{$number}", [['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => "Guide {$number}"]]]);
+    }
+
+    $this->actingAs($this->admin);
+
+    foreach ([[1280, 720], [390, 700]] as [$width, $height]) {
+        $dialog = visit('/admin/import-export')->resize($width, $height)
+            ->press('Create export')
+            ->click('label:has-text("Only what I choose")')
+            ->assertSee('What to include')
+            ->assertNoJavaScriptErrors();
+
+        expect($dialog->wait(1)->script("() => document.querySelector('.fi-modal-open .fi-modal-footer').getBoundingClientRect().bottom <= innerHeight"))->toBeTrue();
+    }
+});

@@ -86,8 +86,9 @@ abstract class BlockType
     }
 
     /**
-     * Every setting the block accepts: its presentation controls plus the
-     * identity controls (HTML id and CSS classes) for links and custom CSS.
+     * Every setting the block accepts: its presentation controls, the
+     * identity controls (HTML id and CSS classes) for links and custom CSS,
+     * and who it is for.
      *
      * @return list<string>
      */
@@ -95,7 +96,7 @@ abstract class BlockType
     {
         $identity = $this->rendersElement() ? BlockControls::IDENTITY : [];
 
-        return array_values(array_unique([...$identity, ...$this->controls()]));
+        return array_values(array_unique([...$identity, ...$this->controls(), BlockControls::AUDIENCE]));
     }
 
     public function isContainer(): bool

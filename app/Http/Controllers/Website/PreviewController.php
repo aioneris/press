@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Website;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\ContentVersion;
+use App\Models\Entry;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\Content\PreviewTokenService;
+use App\Services\Website\BlockPresenter;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -24,6 +26,7 @@ class PreviewController extends Controller
         PreviewTokenService $tokens,
         PageController $pages,
         BlogController $posts,
+        EntryController $entries,
         string $token,
     ): Response {
         abort_unless((bool) preg_match('/^[A-Za-z0-9]{20,100}$/', $token), 404);
@@ -33,8 +36,11 @@ class PreviewController extends Controller
 
         abort_if(! $version || ! $content || ($content->trashed()), 404);
 
+        $request->attributes->set(BlockPresenter::PREVIEW, true);
+
         $response = match (true) {
             $content instanceof Page => $pages->render($request, $content, $version, preview: true),
+            $content instanceof Entry => $entries->render($request, $content, $version, preview: true),
             $content instanceof Post => $posts->render($request, $this->withDraftRelations($content, $version), $version, preview: true),
             default => abort(404),
         };

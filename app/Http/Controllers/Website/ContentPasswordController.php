@@ -3,16 +3,19 @@
 namespace App\Http\Controllers\Website;
 
 use App\Http\Controllers\Controller;
+use App\Models\Entry;
 use App\Models\Page;
 use App\Models\Post;
+use App\Services\Content\ContentLinks;
 use App\Services\Website\ContentAccess;
 use App\Services\Website\Homepage;
+use App\Support\Features;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Unlocks password-protected pages and posts. Rate limited per visitor
+ * Unlocks password-protected pages, posts and entries. Rate limited per visitor
  * and item (see the "content-password" limiter).
  */
 class ContentPasswordController extends Controller
@@ -24,6 +27,7 @@ class ContentPasswordController extends Controller
         $class = match ($type) {
             'page' => Page::class,
             'post' => Post::class,
+            'entry' => Features::module('collections') ? Entry::class : abort(404),
             default => abort(404),
         };
 
@@ -38,9 +42,8 @@ class ContentPasswordController extends Controller
         $request->session()->regenerate();
 
         return redirect()->to(match (true) {
-            $content instanceof Post => route('blog.show', ['slug' => $content->published_slug]),
-            app(Homepage::class)->isHomepage($content) => url('/'),
-            default => url('/'.$content->published_slug),
+            $content instanceof Page => app(Homepage::class)->isHomepage($content) ? url('/') : url('/'.$content->published_slug),
+            default => ContentLinks::live($content) ?? url('/'),
         });
     }
 }

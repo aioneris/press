@@ -4,9 +4,11 @@ namespace App\Services\Website;
 
 use App\Models\Category;
 use App\Models\ContentVersion;
+use App\Models\Entry;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Tag;
+use App\Services\Content\ContentLinks;
 use App\Support\Features;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -73,6 +75,14 @@ class Sitemap
             }
         }
 
+        if (Features::module('collections')) {
+            foreach ($this->listed(Entry::query()->with('collection')->whereHas('collection', fn (Builder $q) => $q->whereNotNull('path'))) as $entry) {
+                if ($this->indexable($entry->publishedVersion, $url = (string) ContentLinks::live($entry))) {
+                    $entries[] = ['loc' => $url, 'lastmod' => $entry->published_at];
+                }
+            }
+        }
+
         if (! Features::module('blog')) {
             return $entries;
         }
@@ -103,7 +113,7 @@ class Sitemap
     }
 
     /**
-     * @template T of Page|Post
+     * @template T of Page|Post|Entry
      *
      * @param  Builder<T>  $query
      * @return iterable<T>

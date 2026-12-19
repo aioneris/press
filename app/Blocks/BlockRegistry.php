@@ -185,7 +185,8 @@ class BlockRegistry
     }
 
     /**
-     * Plain text of already-normalised blocks.
+     * Plain text of already-normalised blocks, for search, summaries and
+     * reading time. Blocks for some people only are left out.
      *
      * @param  array<int, array<string, mixed>>  $blocks
      */
@@ -195,6 +196,10 @@ class BlockRegistry
 
         foreach ($blocks as $block) {
             if (! $this->has((string) ($block['type'] ?? ''))) {
+                continue;
+            }
+
+            if (filled($block['settings'][BlockControls::AUDIENCE] ?? null)) {
                 continue;
             }
 

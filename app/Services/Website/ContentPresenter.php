@@ -31,7 +31,11 @@ class ContentPresenter
     public function page(Page $page, ContentVersion $version): array
     {
         $template = PageTemplate::tryFrom((string) $version->get('template')) ?? PageTemplate::Default;
-        $blocks = $this->blocks->present($version->get('blocks', []), ['page_id' => $page->getKey(), 'version_id' => $version->getKey()]);
+        $source = $version->get('blocks', []);
+        $blocks = $this->blocks->present($source, [
+            'page_id' => $page->getKey(), 'version_id' => $version->getKey(),
+            'path' => app(Homepage::class)->isHomepage($page) ? '' : (string) $version->get('slug'), 'title' => (string) $version->get('title'),
+        ]);
 
         return [
             'id' => $page->getKey(),
@@ -55,7 +59,10 @@ class ContentPresenter
      */
     public function post(Post $post, ContentVersion $version): array
     {
-        $blocks = $this->blocks->present($version->get('blocks', []), ['post_id' => $post->getKey(), 'version_id' => $version->getKey()]);
+        $blocks = $this->blocks->present($version->get('blocks', []), [
+            'post_id' => $post->getKey(), 'version_id' => $version->getKey(),
+            'path' => 'blog/'.$version->get('slug'), 'title' => (string) $version->get('title'),
+        ]);
 
         return [
             ...$this->postSummary($post, $version),

@@ -2,6 +2,7 @@
 
 namespace App\Services\Website;
 
+use App\Models\Entry;
 use App\Models\Redirect;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -160,18 +161,23 @@ class Redirects
     // ---------------------------------------------------------------------
 
     /**
-     * After a published page or post moves to a new slug, its old address
+     * After a published page, post or entry moves to a new slug, its old address
      * redirects permanently to the new one (and so do older redirects that
      * pointed at the old address).
      */
-    public function forSlugChange(string $contentType, ?string $previousSlug, string $slug): void
+    public function forSlugChange(string $contentType, ?string $previousSlug, string $slug, ?int $contentId = null): void
     {
         if ($previousSlug === null || $previousSlug === $slug) {
             return;
         }
 
-        $old = $this->contentPath($contentType, $previousSlug);
-        $new = $this->contentPath($contentType, $slug);
+        $old = $this->contentPath($contentType, $previousSlug, $contentId);
+        $new = $this->contentPath($contentType, $slug, $contentId);
+
+        // An entry of a collection without pages has no address to redirect.
+        if ($old === null || $new === null) {
+            return;
+        }
 
         DB::transaction(function () use ($old, $new) {
             // The content lives at the new address now; a redirect from there would only build chains.
@@ -186,8 +192,14 @@ class Redirects
         });
     }
 
-    public function contentPath(string $contentType, string $slug): string
+    public function contentPath(string $contentType, string $slug, ?int $contentId = null): ?string
     {
+        if ($contentType === Entry::contentType()) {
+            $path = Entry::query()->withTrashed()->with('collection')->find($contentId)?->collection->entryPath($slug);
+
+            return $path === null ? null : '/'.$path;
+        }
+
         return $contentType === 'post' ? '/blog/'.$slug : '/'.$slug;
     }
 

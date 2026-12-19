@@ -2,17 +2,27 @@
 
 namespace App\Services\Website;
 
+use App\Blocks\BlockControls;
 use App\Blocks\BlockRegistry;
 use App\Blocks\Icons;
 use App\Blocks\RichText\RichTextRenderer;
 use App\Models\Form;
 use App\Models\ReusableSection;
+use App\Services\Apps\AppBlocks;
+use App\Services\Apps\BlockAudience;
+use App\Services\Collections\EntryContext;
+use App\Services\Collections\EntryListings;
+use App\Services\Collections\EntryPresenter;
+use App\Services\Collections\Placeholders;
 use App\Services\Design\SiteDesignService;
 use App\Services\Forms\Captcha;
 use App\Services\Forms\FormFields;
 use App\Services\Forms\FormSubmitter;
+use App\Support\Features;
 use App\Support\SafeUrl;
 use App\Support\VideoUrl;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 /**
  * Turns stored blocks into the public data contract the React renderer
@@ -39,6 +49,24 @@ class BlockPresenter
     /** The post being shown, for related posts. */
     private ?int $postId = null;
 
+    /** The collection entry being shown, for its page layout. */
+    private ?EntryContext $entry = null;
+
+    /** @var array{path: string, title: string}|null Where the blocks are shown, for breadcrumbs. */
+    private ?array $location = null;
+
+    /** Blocks that show other content, whose text is not the layout's to fill in. */
+    private const SHOWS_OTHER_CONTENT = ['section', 'reusable_section', 'collection_list', 'entry_fields', 'post_list', 'breadcrumbs', 'pricing_table', ...AppBlocks::TYPES];
+
+    /** Request attribute: the blocks shown depend on who is asking, so the response must not be kept. */
+    public const PERSONAL = 'content.personal';
+
+    /** Request attribute: an unpublished version is shown to somebody who may see all of it. */
+    public const PREVIEW = 'content.preview';
+
+    /** @var list<string> Collections the page opens single items of. */
+    private array $opens = [];
+
     public function __construct(
         private readonly BlockRegistry $registry,
         private readonly PublicMedia $media,
@@ -47,14 +75,17 @@ class BlockPresenter
     }
 
     /**
-     * @param  array<string, mixed>  $context  Added to log entries for invalid blocks.
+     * @param  array<string, mixed>  $context  Added to log entries for invalid blocks. "path" and "title" also say where the blocks are shown.
+     * @param  EntryContext|null  $entry  The entry a collection's page layout is shown for.
      * @return list<array<string, mixed>>
      */
-    public function present(mixed $blocks, array $context = []): array
+    public function present(mixed $blocks, array $context = [], ?EntryContext $entry = null): array
     {
         $this->headings = [];
         $this->richText->resetHeadingIds();
         $this->postId = is_int($context['post_id'] ?? null) ? $context['post_id'] : null;
+        $this->entry = $entry;
+        $this->location = isset($context['path'], $context['title']) ? ['path' => (string) $context['path'], 'title' => (string) $context['title']] : null;
 
         $prepared = $this->registry->prepareForRender(
             is_array($blocks) ? $this->registry->upgrade($blocks) : [],
@@ -62,8 +93,14 @@ class BlockPresenter
         );
 
         $this->media->load(array_values($this->registry->mediaReferences($prepared)));
+        $this->opens = Features::apps() ? $this->opens($prepared) : [];
+        $presented = $this->list($prepared);
 
-        return $this->withContents($this->list($prepared));
+        if ($entry !== null) {
+            $this->headings = Placeholders::fill($this->headings, $entry);
+        }
+
+        return $this->withContents($presented);
     }
 
     /**
@@ -120,14 +157,20 @@ class BlockPresenter
         foreach ($blocks as $block) {
             $settings = is_array($block['settings'] ?? null) ? $block['settings'] : [];
 
-            if (($settings['visibility'] ?? null) === 'hidden') {
+            if (($settings['visibility'] ?? null) === 'hidden' || ! $this->isFor($settings[BlockControls::AUDIENCE] ?? null)) {
                 continue;
             }
 
-            $data = $this->data((string) $block['type'], is_array($block['data'] ?? null) ? $block['data'] : []);
+            unset($settings[BlockControls::AUDIENCE]);
+
+            $data = $this->data((string) $block['type'], is_array($block['data'] ?? null) ? $block['data'] : [], $block);
 
             if ($data === null) {
                 continue;
+            }
+
+            if ($this->entry !== null && ! in_array($block['type'], self::SHOWS_OTHER_CONTENT, true)) {
+                $data = Placeholders::fill($data, $this->entry);
             }
 
             $presented[] = [
@@ -142,13 +185,86 @@ class BlockPresenter
     }
 
     /**
+     * What is shown depends on who is asking: no cache may keep it, and the
+     * browser's history holds it encrypted, unreadable after signing out.
+     */
+    public static function personal(Request $request): void
+    {
+        $request->attributes->set(self::PERSONAL, true);
+
+        if ($request->user() !== null) {
+            Inertia::encryptHistory();
+        }
+    }
+
+    /**
+     * Whether a block is for the person asking. Previews show every block.
+     */
+    private function isFor(mixed $audience): bool
+    {
+        if (blank($audience)) {
+            return true;
+        }
+
+        self::personal(request());
+
+        return request()->attributes->get(self::PREVIEW) === true
+            || app(BlockAudience::class)->includes((string) $audience, request(), $this->entry, $this->opens);
+    }
+
+    /**
+     * Collections with an item block among these blocks.
+     *
+     * @param  array<int, array<string, mixed>>  $blocks
+     * @return list<string>
+     */
+    private function opens(array $blocks): array
+    {
+        $keys = [];
+
+        foreach ($blocks as $block) {
+            if ($block['type'] === 'record_detail') {
+                $keys[] = (string) $block['data']['collection'];
+            }
+
+            foreach ($block['type'] === 'section' ? $block['data']['columns'] : [] as $column) {
+                array_push($keys, ...$this->opens($column['blocks'] ?? []));
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
+     * Blocks of the website's app are made for the person asking.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $block
+     * @return array<string, mixed>|null
+     */
+    private function app(string $type, array $data, array $block): ?array
+    {
+        self::personal(request());
+        $app = app(AppBlocks::class);
+
+        return match ($type) {
+            'record_form' => $app->form($data, (string) $block['id'], $this->entry, request(), request()->attributes->get(self::PREVIEW) === true),
+            'record_list' => $app->list($data, $this->listId($block), $this->entry, request(), $this->opens),
+            'record_numbers' => $app->numbers($data, $this->entry, request()),
+            'record_chart' => $app->chart($data, $this->entry, request()),
+            default => $app->detail($data, (string) $block['id'], request()),
+        };
+    }
+
+    /**
      * Public data for one block, or null when the block has nothing to show
      * (for example an image block whose image was removed).
      *
      * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $block
      * @return array<string, mixed>|null
      */
-    private function data(string $type, array $data): ?array
+    private function data(string $type, array $data, array $block): ?array
     {
         return match ($type) {
             'hero' => [
@@ -286,6 +402,10 @@ class BlockPresenter
                 'dismissible' => (bool) $data['dismissible'],
             ],
             'post_list' => app(PostListings::class)->forBlock($data, $this->postId),
+            'collection_list' => app(EntryListings::class)->forBlock($data, $this->listId($block), $this->entry, request()),
+            'entry_fields' => app(EntryPresenter::class)->details($data, $this->entry),
+            'breadcrumbs' => $this->breadcrumbs($data),
+            'record_form', 'record_list', 'record_detail', 'record_numbers', 'record_chart' => $this->app($type, $data, $block),
             'author' => [
                 'heading' => $data['heading'],
                 'name' => $data['name'],
@@ -311,6 +431,30 @@ class BlockPresenter
         array_push($this->headings, ...$rendered['headings']);
 
         return ['html' => $rendered['html']];
+    }
+
+    /**
+     * Short, stable name for a list's query parameters: its HTML ID, or the
+     * end of its block ID.
+     *
+     * @param  array<string, mixed>  $block
+     */
+    private function listId(array $block): string
+    {
+        $anchor = $block['settings']['anchor'] ?? null;
+
+        return is_string($anchor) && $anchor !== '' ? $anchor : 'l'.strtolower(substr((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $block['id']), -6));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>|null
+     */
+    private function breadcrumbs(array $data): ?array
+    {
+        $trail = $this->location === null ? [] : app(Breadcrumbs::class)->trail($this->location['path'], $this->location['title'], $data['home_label']);
+
+        return count($trail) < 2 ? null : ['items' => $trail];
     }
 
     /**

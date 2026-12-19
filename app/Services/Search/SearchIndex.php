@@ -3,11 +3,14 @@
 namespace App\Services\Search;
 
 use App\Blocks\BlockRegistry;
+use App\Models\Entry;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\SearchDocument;
 use App\Models\VersionedModel;
+use App\Services\Collections\EntryIndex;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -20,7 +23,10 @@ class SearchIndex
     /** Searchable body text kept per item. */
     private const BODY_LIMIT = 60000;
 
-    public function __construct(private readonly BlockRegistry $blocks) {}
+    public function __construct(
+        private readonly BlockRegistry $blocks,
+        private readonly EntryIndex $entries,
+    ) {}
 
     /**
      * Index the content as it is live now, or drop it when it is not listed.
@@ -30,7 +36,9 @@ class SearchIndex
         $listed = $content::query()->listed()->with('publishedVersion')->whereKey($content->getKey())->first();
         $version = $listed?->publishedVersion;
 
-        if ($listed === null || $version === null || blank($listed->published_slug)) {
+        $address = $listed instanceof Entry ? $listed->collection->entryPath($listed->published_slug) : $listed?->published_slug;
+
+        if ($listed === null || $version === null || blank($address)) {
             $this->remove($content::contentType(), (int) $content->getKey());
 
             return;
@@ -43,18 +51,20 @@ class SearchIndex
         SearchDocument::query()->updateOrCreate(
             ['content_type' => $content::contentType(), 'content_id' => $content->getKey()],
             [
-                'slug' => $listed->published_slug,
+                'slug' => $address,
                 'title' => Str::limit((string) $version->get('title'), 497),
                 'excerpt' => $version->get('excerpt') ?: null,
                 'terms' => $terms ?: null,
-                'body' => Str::limit(trim((string) preg_replace('/\s+/u', ' ', $this->blocks->plainText((array) $version->get('blocks', [])))), self::BODY_LIMIT, ''),
+                'body' => Str::limit(trim((string) preg_replace('/\s+/u', ' ', $listed instanceof Entry
+                    ? $this->entries->searchText($listed->collection, $version)
+                    : $this->blocks->plainText((array) $version->get('blocks', [])))), self::BODY_LIMIT, ''),
                 'published_at' => $listed->first_published_at ?? $listed->published_at,
             ],
         );
     }
 
     /**
-     * Index by morph type ("page", "post") and ID, as content events carry them.
+     * Index by morph type ("page", "post", "entry") and ID, as content events carry them.
      */
     public function syncById(string $type, int $id): void
     {
@@ -81,7 +91,10 @@ class SearchIndex
     {
         SearchDocument::query()->delete();
 
-        foreach ([Page::class, Post::class] as $class) {
+        // The migration that adds search runs this before the one that adds entries.
+        $classes = Schema::hasTable('entries') ? [Page::class, Post::class, Entry::class] : [Page::class, Post::class];
+
+        foreach ($classes as $class) {
             $class::query()->listed()->lazyById(200)->each(fn (VersionedModel $content) => $this->sync($content));
         }
 

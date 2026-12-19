@@ -6,6 +6,7 @@ use App\Enums\ContentVisibility;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Post;
+use App\Services\Website\ContentAccess;
 use App\Services\Website\Homepage;
 use App\Services\Website\SiteInfo;
 use App\Support\Features;
@@ -192,9 +193,15 @@ class Navigation
         }
 
         $visible = [ContentVisibility::Public->value, ContentVisibility::Unlisted->value, ContentVisibility::Password->value, ContentVisibility::Members->value];
+        $user = request()->user();
+        // Screens of the app are in the menu of people who can open them, and nobody else's.
+        $screens = $user !== null && Features::apps() ? [ContentVisibility::SignedIn->value] : [];
 
         $this->pages = $ids['page'] === [] ? collect() : Page::query()->live()->with('publishedVersion')
-            ->whereIn('id', array_unique($ids['page']))->whereIn('published_visibility', $visible)->get()->keyBy('id');
+            ->whereIn('id', array_unique($ids['page']))->whereIn('published_visibility', [...$visible, ...$screens])->get()
+            ->filter(fn (Page $page) => $page->published_visibility !== ContentVisibility::SignedIn
+                || ($user !== null && $page->publishedVersion !== null && app(ContentAccess::class)->appAccess($user, $page, $page->publishedVersion) === ContentAccess::ALLOWED))
+            ->keyBy('id');
         $this->posts = $ids['post'] === [] ? collect() : Post::query()->live()->with('publishedVersion')
             ->whereIn('id', array_unique($ids['post']))->whereIn('published_visibility', $visible)->get()->keyBy('id');
         $this->categories = $ids['category'] === [] ? collect() : Category::query()->whereIn('id', array_unique($ids['category']))->get()->keyBy('id');

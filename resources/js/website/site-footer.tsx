@@ -1,6 +1,7 @@
 import AppLogoIcon from '@/components/app-logo-icon';
 import { cn } from '@/lib/utils';
 import type { SiteFooter as SiteFooterConfig } from '@/types/website';
+import { Link } from '@inertiajs/react';
 import { ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react';
 import { PrivacyChoicesButton } from './analytics';
 import { FOCUS_RING, SmartLink } from './links';
@@ -32,10 +33,10 @@ export function SiteFooter({ footer, name, privacyChoices = false }: { footer: S
                 <div className="max-w-site mx-auto grid gap-10 px-6 py-12 md:grid-cols-12">
                     <div className="space-y-4 md:col-span-4">
                         {footer.show_logo && (
-                            <div className="flex items-center gap-2.5">
+                            <Link href="/" className={cn('inline-flex items-center gap-2.5 rounded-lg', FOCUS_RING)}>
                                 <AppLogoIcon className="size-8 object-contain" alt="" />
                                 <span className="font-site-heading text-base font-bold tracking-tight">{name}</span>
-                            </div>
+                            </Link>
                         )}
                         {footer.description && <p className="text-site-text-muted max-w-sm text-sm">{footer.description}</p>}
                         {hasContact && (

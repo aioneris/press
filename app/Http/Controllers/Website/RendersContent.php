@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers\Website;
 
+use App\Enums\ContentVisibility;
+use App\Http\Middleware\EnsureUserIsVerified;
+use App\Models\AppRole;
 use App\Models\ContentVersion;
 use App\Models\SubscriptionPlan;
 use App\Models\VersionedModel;
+use App\Services\Apps\AppRoles;
+use App\Services\Website\BlockPresenter;
 use App\Services\Website\ContentAccess;
 use App\Services\Website\Seo;
 use App\Support\Features;
@@ -27,12 +32,52 @@ trait RendersContent
     {
         $access = app(ContentAccess::class);
 
+        if ($version->get('visibility') === ContentVisibility::SignedIn->value) {
+            BlockPresenter::personal($request);
+        }
+
         return match ($access->decide($request, $content, $version)) {
             ContentAccess::ALLOWED => null,
             ContentAccess::FORBIDDEN => abort(403),
             ContentAccess::PASSWORD_REQUIRED => $this->passwordForm($request, $content),
             ContentAccess::SUBSCRIPTION_REQUIRED => $this->subscriptionGate($request, $content, $version),
+            ContentAccess::SIGN_IN_REQUIRED => $this->signInGate($request),
+            ContentAccess::ROLE_REQUIRED => $this->roleGate($request, $version),
         };
+    }
+
+    /**
+     * A screen of the app: guests sign in and come back, and an account
+     * that still has to be confirmed is asked for that first.
+     */
+    private function signInGate(Request $request): Response
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            return redirect()->guest(route('login'));
+        }
+
+        // Signed in, but not a member yet: not confirmed, or waiting for approval.
+        $response = app(EnsureUserIsVerified::class)->handle($request, fn () => abort(403));
+
+        return $this->private($request, $response instanceof InertiaResponse ? $response->toResponse($request) : $response);
+    }
+
+    /**
+     * Somebody who can take the role themselves is shown where; for
+     * everyone else the screen is closed.
+     */
+    private function roleGate(Request $request, ContentVersion $version): Response
+    {
+        $roles = ContentAccess::appRoles($version);
+        $role = app(AppRoles::class)->joinable($request->user())->first(fn (AppRole $role) => in_array($role->key, $roles, true));
+
+        abort_if($role === null, 403);
+
+        return redirect()->route('website.account')->with('app_notice', [
+            'block' => null, 'message' => __('That page is for members with the role “:role”. You can add it below.', ['role' => $role->name]),
+        ]);
     }
 
     /**
@@ -92,6 +137,15 @@ trait RendersContent
     {
         $response = $page->toResponse($request);
 
-        return app(ContentAccess::class)->isRestricted($version, $content) ? $this->private($request, $response) : $response;
+        if (app(ContentAccess::class)->isRestricted($version, $content)) {
+            return $this->private($request, $response);
+        }
+
+        // Blocks that differ from person to person: search engines may index the page, but nothing may keep it.
+        if ($request->attributes->get(BlockPresenter::PERSONAL) === true) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
+
+        return $response;
     }
 }

@@ -3,6 +3,9 @@
 use App\Http\Controllers\Admin\WebsiteExportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Media\PrivateMediaController;
+use App\Http\Controllers\Website\AccountController;
+use App\Http\Controllers\Website\AppDataController;
+use App\Http\Controllers\Website\AppFileController;
 use App\Http\Controllers\Website\BlogController;
 use App\Http\Controllers\Website\CommentController;
 use App\Http\Controllers\Website\ContentPasswordController;
@@ -49,6 +52,25 @@ Route::get('website-exports/{name}', WebsiteExportController::class)
 
 Route::get('search', SearchController::class)->middleware('throttle:60,1')->name('website.search');
 
+// The website's app: members add and change records and entries, and keep their account. Access
+// rules decide each request; AccountController answers /account itself while apps are off.
+Route::prefix('app-data')->name('website.app.')->middleware('feature:apps')->group(function () {
+    Route::post('save', [AppDataController::class, 'save'])->middleware('throttle:app-writes')->name('save');
+    Route::post('{collection}/{item}/move', [AppDataController::class, 'move'])->whereNumber('item')->middleware('throttle:app-writes')->name('move');
+    Route::delete('{collection}/{item}', [AppDataController::class, 'delete'])->whereNumber('item')->middleware('throttle:app-writes')->name('delete');
+    Route::get('files/{file}', AppFileController::class)->whereNumber('file')->middleware('throttle:120,1')->name('file');
+    Route::get('sign-in', [AppDataController::class, 'signIn'])->name('sign-in');
+});
+
+Route::get('account', [AccountController::class, 'show'])->name('website.account');
+Route::prefix('account')->name('website.account.')->middleware(['feature:apps', 'auth', 'throttle:30,1'])->group(function () {
+    Route::post('roles/{role}', [AccountController::class, 'join'])->name('join');
+    Route::delete('roles/{role}', [AccountController::class, 'leave'])->name('leave');
+    Route::post('messages/read', [AccountController::class, 'readMessages'])->name('messages.read');
+    Route::post('messages/{message}', [AccountController::class, 'openMessage'])->whereNumber('message')->name('messages.open');
+    Route::delete('/', [AccountController::class, 'destroy'])->name('delete');
+});
+
 // Public website: blog, preview links and unlocking protected content.
 Route::middleware('feature:blog')->prefix('blog')->name('blog.')->group(function () {
     Route::get('/', [BlogController::class, 'index'])->name('index');
@@ -76,7 +98,7 @@ Route::prefix('design-preview')->name('design.preview.')->middleware('throttle:6
 });
 
 Route::post('unlock/{type}/{id}', ContentPasswordController::class)
-    ->whereIn('type', ['page', 'post'])
+    ->whereIn('type', ['page', 'post', 'entry'])
     ->whereNumber('id')
     ->middleware('throttle:content-password')
     ->name('website.unlock');

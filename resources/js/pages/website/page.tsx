@@ -8,10 +8,12 @@ import { usePage } from '@inertiajs/react';
 /** Blocks that provide their own main heading, so the page title is not repeated. */
 const HEADING_BLOCKS = ['hero', 'image_text'];
 
+const LEAD_BLOCKS = ['announcement', 'breadcrumbs'];
+
 export default function WebsitePage({ page, preview, document_title }: { page: PublicPage; preview: boolean; document_title: string }) {
     const blank = page.template === 'blank';
-    // Announcement bars at the start of the page sit above the title, right under the header.
-    const lead = page.blocks.findIndex((block) => block.type !== 'announcement');
+    // Announcement bars and breadcrumbs at the start of the page sit above the title, right under the header.
+    const lead = page.blocks.findIndex((block) => !LEAD_BLOCKS.includes(block.type));
     const announcements = lead === -1 ? page.blocks : page.blocks.slice(0, lead);
     const blocks = lead === -1 ? [] : page.blocks.slice(lead);
     const showTitle = ['default', 'narrow', 'sidebar'].includes(page.template) && !HEADING_BLOCKS.includes(blocks[0]?.type ?? '');

@@ -103,5 +103,9 @@ test('the admin dashboard shows the analytics widgets', function () {
     Livewire::test(TopPages::class)->assertSee('/about-us');
     Livewire::test(ContentQueue::class)->assertSee('Nothing waiting');
     Livewire::test(RecentActivity::class)->assertOk();
+
+    // Revenue is for super admins.
+    expect(BillingOverview::canView())->toBeFalse();
+    $this->actingAs(cmsUser('admin'));
     Livewire::test(BillingOverview::class)->assertSee('Active subscriptions');
 });

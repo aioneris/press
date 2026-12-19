@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Services\Mail\MailDeliveryTest;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
@@ -23,6 +24,17 @@ abstract class TestCase extends BaseTestCase
         // addresses stay open for the SSR render server.
         Http::preventStrayRequests();
         Http::allowStrayRequests(['http://127.0.0.1:*', 'http://localhost:*']);
+    }
+
+    /**
+     * Switching accounts inside a test stands for another browser, so the
+     * password check of the previous account must not sign this one out.
+     */
+    public function actingAs(Authenticatable $user, $guard = null)
+    {
+        $this->app['session']->forget('password_hash_'.($guard ?? config('auth.defaults.guard')));
+
+        return parent::actingAs($user, $guard);
     }
 
     /**

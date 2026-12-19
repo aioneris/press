@@ -187,7 +187,7 @@ function Brand({ name }: { name: string }) {
 
 /** Account links (log in / sign up, or the member area and admin). */
 function useAccountLinks(header: SiteHeaderConfig): SiteCta[] {
-    const { auth } = usePage<SharedData>().props;
+    const { auth, unreadMessages = 0 } = usePage<SharedData>().props;
     const links: SiteCta[] = [];
 
     if (auth?.can_access_admin) {
@@ -195,7 +195,8 @@ function useAccountLinks(header: SiteHeaderConfig): SiteCta[] {
     }
 
     if (auth?.user) {
-        if (header.show_login) links.push({ label: 'Dashboard', url: route('dashboard', undefined, false) });
+        if (header.show_login)
+            links.push({ label: unreadMessages > 0 ? `Dashboard (${unreadMessages} new)` : 'Dashboard', url: route('dashboard', undefined, false) });
     } else if (header.show_login) {
         links.push({ label: 'Log in', url: route('login', undefined, false) });
     }
