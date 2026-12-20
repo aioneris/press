@@ -6,11 +6,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
+import { moveWithArrowKeys } from '@/lib/arrow-keys';
 import { cn } from '@/lib/utils';
 import type { SharedData } from '@/types';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { LoaderCircle, Mail } from 'lucide-react';
-import { useState, type FormEventHandler, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useState, type FormEventHandler, type ReactElement, type ReactNode } from 'react';
 
 type Tab = 'sign-in' | 'register';
 type Method = 'password' | 'email';
@@ -130,13 +131,19 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
     ];
 
     return (
-        <div role="tablist" aria-label="Sign in or create an account" className="bg-muted grid grid-cols-2 rounded-lg p-1">
+        <div
+            role="tablist"
+            aria-label="Sign in or create an account"
+            onKeyDown={moveWithArrowKeys}
+            className="bg-muted grid grid-cols-2 rounded-lg p-1"
+        >
             {tabs.map((tab) => (
                 <button
                     key={tab.id}
                     type="button"
                     role="tab"
                     aria-selected={value === tab.id}
+                    tabIndex={value === tab.id ? 0 : -1}
                     onClick={() => onChange(tab.id)}
                     className={cn(
                         'rounded-md px-3 py-1.5 text-sm font-medium transition',
@@ -157,8 +164,10 @@ function Field({ id, label, error, aside, children }: { id: string; label: strin
                 <Label htmlFor={id}>{label}</Label>
                 {aside && <div className="ml-auto text-sm">{aside}</div>}
             </div>
-            {children}
-            <InputError message={error} />
+            {isValidElement(children) && error
+                ? cloneElement(children as ReactElement<Record<string, unknown>>, { 'aria-invalid': true, 'aria-describedby': `${id}-error` })
+                : children}
+            <InputError id={`${id}-error`} message={error} />
         </div>
     );
 }
@@ -212,7 +221,7 @@ function PasswordForm({ canResetPassword }: { canResetPassword: boolean }) {
 
             <div className="flex items-center gap-3">
                 <Checkbox id="remember" checked={data.remember} onCheckedChange={(checked) => setData('remember', checked === true)} />
-                <Label htmlFor="remember">Remember me</Label>
+                <Label htmlFor="remember">Keep me signed in on this device</Label>
             </div>
 
             <Submit processing={processing}>Sign in</Submit>
@@ -221,7 +230,12 @@ function PasswordForm({ canResetPassword }: { canResetPassword: boolean }) {
 }
 
 function RegisterForm() {
-    const { data, setData, post, processing, errors, reset } = useForm({ name: '', email: '', password: '', password_confirmation: '' });
+    const { data, setData, post, processing, errors, reset } = useForm({
+        name: '',
+        email: '',
+        password: '',
+        password_confirmation: '',
+    });
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -258,7 +272,7 @@ function RegisterForm() {
                     />
                 </Field>
 
-                <Field id="password_confirmation" label="Confirm" error={errors.password_confirmation}>
+                <Field id="password_confirmation" label="Repeat password" error={errors.password_confirmation}>
                     <Input
                         id="password_confirmation"
                         type="password"
@@ -309,7 +323,7 @@ function EmailForm({ defaultEmail, onSent }: { defaultEmail: string; onSent: () 
 
 /** Type the 6-digit code from the email (the link in it works too). */
 function CodeForm({ email, onChangeEmail }: { email: string; onChangeEmail: () => void }) {
-    const { data, setData, post, processing, errors } = useForm({ email, code: '' });
+    const { data, setData, post, processing, errors } = useForm({ email, code: '', remember: false });
     const resend = useForm({ email });
 
     const submit: FormEventHandler = (e) => {
@@ -336,7 +350,12 @@ function CodeForm({ email, onChangeEmail }: { email: string; onChangeEmail: () =
                     />
                 </Field>
 
-                <Submit processing={processing}>Continue</Submit>
+                <div className="flex items-center gap-3">
+                    <Checkbox id="keep" checked={data.remember} onCheckedChange={(checked) => setData('remember', checked === true)} />
+                    <Label htmlFor="keep">Keep me signed in on this device</Label>
+                </div>
+
+                <Submit processing={processing}>Sign in</Submit>
             </form>
 
             <p className="text-muted-foreground text-center text-sm">

@@ -6,12 +6,15 @@ import { FormEventHandler } from 'react';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 
 export default function MagicConfirm({ email, code }: { email: string; code: string }) {
-    const { data, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors } = useForm({
         email,
         code,
+        remember: false,
     });
 
     const submit: FormEventHandler = (e) => {
@@ -21,8 +24,8 @@ export default function MagicConfirm({ email, code }: { email: string; code: str
     };
 
     return (
-        <AuthLayout title="Confirm login" description="Confirm you'd like to sign in as this account">
-            <Head title="Confirm login" />
+        <AuthLayout title="Confirm it is you" description="Sign in to this account?">
+            <Head title="Confirm it is you" />
 
             <div className="space-y-6">
                 <form onSubmit={submit}>
@@ -32,10 +35,15 @@ export default function MagicConfirm({ email, code }: { email: string; code: str
 
                     <InputError message={errors.code || errors.email} className="mt-2" />
 
+                    <div className="mt-4 flex items-center gap-3">
+                        <Checkbox id="keep" checked={data.remember} onCheckedChange={(checked) => setData('remember', checked === true)} />
+                        <Label htmlFor="keep">Keep me signed in on this device</Label>
+                    </div>
+
                     <div className="my-6 flex items-center justify-start">
                         <Button className="w-full" disabled={processing}>
                             {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                            Confirm login
+                            Sign in
                         </Button>
                     </div>
                 </form>

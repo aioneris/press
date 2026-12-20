@@ -57,6 +57,19 @@ test('one page signs in and signs up; the old pages lead to it', function () {
         ->where('features.magic_link', true));
 });
 
+test('a code keeps people signed in only when they ask for it', function (array $asked, bool $kept) {
+    User::factory()->create(['email' => 'ada@example.com']);
+
+    $response = $this->post(route('magic.confirm'), ['email' => 'ada@example.com', 'code' => emailedCode('ada@example.com')] + $asked);
+
+    $this->assertAuthenticated();
+    $cookie = auth()->guard()->getRecallerName();
+    $kept ? $response->assertCookie($cookie) : $response->assertCookieMissing($cookie);
+})->with([
+    'not asked' => [[], false],
+    'asked' => [['remember' => true], true],
+]);
+
 test('an emailed code signs an existing account in once', function () {
     $user = User::factory()->create(['email' => 'ada@example.com']);
 
