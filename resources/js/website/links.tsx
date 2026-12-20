@@ -6,6 +6,13 @@ import type { ReactNode } from 'react';
 export const FOCUS_RING =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-primary focus-visible:ring-offset-2 focus-visible:ring-offset-site-background';
 
+/** The path of a menu link or page address, without origin, query or fragment. */
+export function pathOf(url: string): string {
+    const path = url.replace(/^[a-z]+:\/\/[^/]+/i, '').split(/[?#]/)[0];
+
+    return path === '' ? '/' : path.replace(/(.)\/$/, '$1');
+}
+
 /**
  * Site-relative links navigate with Inertia; the admin, files, anchors,
  * e-mail, phone and external links are plain links (external ones without a

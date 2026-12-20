@@ -80,7 +80,7 @@ test('chains are collapsed into single hops', function () {
     redirectFrom('/b', '/c');
     redirectFrom('/z', '/a');
 
-    expect(Redirect::query()->pluck('destination', 'source_path')->all())->toBe(['/a' => '/c', '/b' => '/c', '/z' => '/c']);
+    expect(Redirect::query()->orderBy('id')->pluck('destination', 'source_path')->all())->toBe(['/a' => '/c', '/b' => '/c', '/z' => '/c']);
 });
 
 test('a published page that changes its slug keeps its old address working', function () {
