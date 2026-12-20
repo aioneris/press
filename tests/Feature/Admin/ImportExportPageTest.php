@@ -7,6 +7,7 @@ use App\Jobs\ExportWebsite;
 use App\Models\Page;
 use App\Services\Content\ContentDraftService;
 use App\Services\Content\ContentPublisher;
+use App\Services\Operations\HealthChecks;
 use App\Services\Portability\SiteExporter;
 use App\Services\Portability\SiteImporter;
 use App\Templates\StarterTemplates;
@@ -14,6 +15,8 @@ use App\Templates\TemplateInstaller;
 use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -55,6 +58,68 @@ test('an export is created, listed, downloaded and deleted', function () {
     // Only export files can be fetched or deleted, never another path.
     $this->get(route('website-exports.download', ['name' => '.env']))->assertNotFound();
     Livewire::test(ImportExport::class)->call('deleteExport', '../../.env')->assertStatus(404);
+});
+
+test('an export that waits is shown, and can be called off', function () {
+    config(['queue.default' => 'database']);
+    Queue::fake();
+    $this->actingAs($this->admin);
+
+    $page = Livewire::test(ImportExport::class)->callAction('export', ['with_media' => false])
+        ->assertSee('The whole website')->assertSee('Waiting to start')->assertSee($this->admin->name)->assertDontSee('No exports yet');
+    $job = Queue::pushed(ExportWebsite::class)->sole();
+
+    // While it is made, it cannot be called off.
+    $note = ExportWebsite::UNFINISHED."/{$job->ticket}.json";
+    Storage::disk('local')->put($note, json_encode(['state' => 'running', 'at' => now()->getTimestamp()] + Storage::disk('local')->json($note)));
+    $page->call('forgetExport', $job->ticket)->assertSee('Being made');
+    expect(ExportWebsite::unfinished())->toHaveCount(1);
+    // Longer than it may take: nobody is making it any more.
+    $this->travel(1)->hours();
+    expect(ExportWebsite::unfinished()[0]['state'])->toBe('failed');
+    $this->travelBack();
+
+    app()->call([$job, 'handle']);
+    expect(ExportWebsite::unfinished())->toBe([])->and($page->instance()->exports())->toHaveCount(1);
+
+    $page->callAction('export', ['with_media' => false]);
+    $second = Queue::pushed(ExportWebsite::class)->last();
+    $page->call('forgetExport', $second->ticket)->assertDontSee('Waiting to start');
+    app()->call([$second, 'handle']);
+    expect($page->instance()->exports())->toHaveCount(1);
+
+    // Never another file.
+    $page->call('forgetExport', '../../.env')->assertOk();
+});
+
+test('an export that failed says so until it is removed', function () {
+    config(['queue.default' => 'database']);
+    Queue::fake();
+    $this->actingAs($this->admin);
+    ExportWebsite::begin($this->admin, false, ['design' => true]);
+    $job = Queue::pushed(ExportWebsite::class)->sole();
+    $job->failed(new RuntimeException('disk full'));
+
+    Livewire::test(ImportExport::class)->assertSee('Chosen content')->assertSee('Failed')->assertDontSee('disk full')->call('forgetExport', $job->ticket)->assertSee('No exports yet');
+});
+
+test('the page says when exports would not get made', function () {
+    $this->actingAs($this->admin);
+    // Nothing waits when jobs run at once.
+    Livewire::test(ImportExport::class)->assertDontSee('Exports may not get made');
+
+    config(['queue.default' => 'database']);
+    Queue::fake();
+    Livewire::test(ImportExport::class)->assertSee('Exports may not get made')->assertSee('No job processed yet');
+
+    Cache::forever(HealthChecks::SCHEDULER_HEARTBEAT, now()->toIso8601String());
+    Cache::forever(HealthChecks::QUEUE_HEARTBEAT, now()->toIso8601String());
+    ExportWebsite::begin($this->admin, false, null);
+    Livewire::test(ImportExport::class)->assertDontSee('Exports may not get made');
+
+    $this->travel(4)->minutes();
+    Cache::forever(HealthChecks::SCHEDULER_HEARTBEAT, now()->toIso8601String());
+    Livewire::test(ImportExport::class)->assertSee('Exports may not get made')->assertSee('has not started');
 });
 
 test('other staff cannot download an export', function () {

@@ -1,6 +1,9 @@
 @php
     /** @var \App\Filament\Pages\ImportExport $this */
     $exports = $this->exports();
+    $unfinished = $this->unfinished();
+    $making = collect($unfinished)->where('state', '!=', \App\Jobs\ExportWebsite::FAILED)->isNotEmpty();
+    $problem = $this->exportProblem();
     $report = $this->report;
     $labels = ['pages' => 'pages', 'posts' => 'posts', 'sections' => 'reusable sections', 'forms' => 'forms', 'media' => 'media files', 'categories' => 'categories', 'tags' => 'tags', 'theme_presets' => 'theme presets', 'comments' => 'comments', 'app_roles' => 'app roles', 'collections' => 'collections', 'entries' => 'entries', 'automations' => 'automations'];
 @endphp
@@ -11,9 +14,35 @@
             {{ $this->exportAction }}
         </x-slot>
 
-        @if ($exports === [])
+        @if ($problem !== null)
+            <x-filament::callout class="cp-transfer-problem" icon="heroicon-o-exclamation-triangle" color="warning" heading="Exports may not get made" :description="$problem" />
+        @endif
+
+        @if ($unfinished !== [])
+            <ul class="cp-transfer-list cp-transfer-unfinished" @if ($making) wire:poll.5s @endif>
+                @foreach ($unfinished as $item)
+                    <li wire:key="unfinished-{{ $item['ticket'] }}">
+                        @if ($item['state'] === \App\Jobs\ExportWebsite::RUNNING)
+                            <x-filament::loading-indicator class="cp-transfer-icon" />
+                        @else
+                            <x-filament::icon :icon="$item['state'] === \App\Jobs\ExportWebsite::FAILED ? 'heroicon-m-x-circle' : 'heroicon-m-clock'" class="cp-transfer-icon" />
+                        @endif
+                        <span class="cp-transfer-name">{{ $item['whole'] ? 'The whole website' : 'Chosen content' }}</span>
+                        <span class="cp-transfer-meta">
+                            {{ [\App\Jobs\ExportWebsite::WAITING => 'Waiting to start', \App\Jobs\ExportWebsite::RUNNING => 'Being made', \App\Jobs\ExportWebsite::FAILED => 'Failed. Try again, or look in the application log.'][$item['state']] ?? '' }}
+                            · {{ $item['by'] }}, {{ \Illuminate\Support\Carbon::createFromTimestamp($item['at'])->diffForHumans() }}
+                        </span>
+                        @if ($item['state'] !== \App\Jobs\ExportWebsite::RUNNING)
+                            <x-filament::link tag="button" color="gray" wire:click="forgetExport('{{ $item['ticket'] }}')" icon="heroicon-m-x-mark" size="sm">{{ $item['state'] === \App\Jobs\ExportWebsite::WAITING ? 'Cancel' : 'Remove' }}</x-filament::link>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($exports === [] && $unfinished === [])
             <p class="cp-transfer-empty">No exports yet. Exports are kept for {{ \App\Jobs\ExportWebsite::KEEP_DAYS }} days.</p>
-        @else
+        @elseif ($exports !== [])
             <ul class="cp-transfer-list">
                 @foreach ($exports as $export)
                     <li>
