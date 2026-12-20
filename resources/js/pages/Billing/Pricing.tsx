@@ -205,7 +205,7 @@ export default function PricingPage({ content, plans, userSubscription, payments
                             >
                                 {isHighlighted && !isCurrentPlan && (
                                     <Badge className="bg-primary text-primary-foreground absolute -top-3 right-4 rounded-full shadow-sm">
-                                        Most Popular
+                                        Recommended
                                     </Badge>
                                 )}
                                 <CardHeader>

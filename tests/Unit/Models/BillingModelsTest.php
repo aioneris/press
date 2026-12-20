@@ -114,6 +114,22 @@ class BillingModelsTest extends TestCase
         $this->assertEquals('$29.99', $price->getFormattedAmount());
     }
 
+    public function test_a_changed_amount_lets_go_of_the_old_stripe_price()
+    {
+        $plan = SubscriptionPlan::create(['slug' => 'pro', 'name' => 'Professional', 'is_active' => true]);
+        $price = PlanPrice::create(['plan_id' => $plan->id, 'interval' => 'monthly', 'amount' => 2999]);
+        $price->update(['stripe_price_id' => 'price_old']);
+
+        $price->update(['is_active' => false]);
+        $this->assertSame('price_old', $price->refresh()->stripe_price_id);
+
+        $price->update(['amount' => 3999]);
+        $this->assertNull($price->refresh()->stripe_price_id);
+
+        $price->update(['amount' => 4999, 'stripe_price_id' => 'price_new']);
+        $this->assertSame('price_new', $price->refresh()->stripe_price_id);
+    }
+
     public function test_user_has_subscriptions_relationship()
     {
         $user = User::create([

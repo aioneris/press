@@ -106,7 +106,7 @@ export default function PricingTableBlock({ block, nested }: BlockProps<'pricing
                         <li key={plan.id} className={cn('site-card relative flex flex-col text-left', plan.popular && 'ring-site-primary ring-2')}>
                             {plan.popular && (
                                 <p className="bg-site-primary text-site-primary-contrast absolute -top-3 left-6 rounded-full px-3 py-0.5 text-xs font-semibold">
-                                    Most popular
+                                    Recommended
                                 </p>
                             )}
                             <Title className="font-site-heading text-xl font-semibold">{plan.name}</Title>

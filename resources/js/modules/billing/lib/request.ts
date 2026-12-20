@@ -14,7 +14,12 @@ type BillingRequestOptions = Omit<RequestInit, 'body' | 'headers'> & {
     headers?: HeadersInit;
 };
 
-const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+// Laravel's own cookie, rather than a tag in the page that custom CSS could read.
+const csrfToken = () => {
+    const cookie = document.cookie.split('; ').find((entry) => entry.startsWith('XSRF-TOKEN='));
+
+    return cookie ? decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) : '';
+};
 
 export async function billingJsonRequest<T>(url: string, options: BillingRequestOptions = {}): Promise<T> {
     const response = await fetch(url, {
@@ -22,7 +27,7 @@ export async function billingJsonRequest<T>(url: string, options: BillingRequest
         headers: {
             'Content-Type': 'application/json',
             Accept: 'application/json',
-            'X-CSRF-Token': csrfToken(),
+            'X-XSRF-TOKEN': csrfToken(),
             ...options.headers,
         },
         credentials: options.credentials ?? 'same-origin',

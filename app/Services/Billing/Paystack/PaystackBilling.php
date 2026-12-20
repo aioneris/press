@@ -114,7 +114,10 @@ class PaystackBilling
 
     public function cancel(CustomerSubscription $subscription, bool $immediately): void
     {
-        $this->stopRenewal($subscription);
+        // Canceled before, to end with its period: Paystack has stopped it already.
+        if (! data_get($subscription->metadata, 'cancel_at_period_end')) {
+            $this->stopRenewal($subscription);
+        }
 
         $subscription->update($immediately ? [
             'current_subscription_key' => null,
@@ -125,6 +128,53 @@ class PaystackBilling
             'canceled_at' => now(),
             'metadata' => array_merge($subscription->metadata ?? [], ['cancel_at_period_end' => true]),
         ]);
+    }
+
+    /**
+     * End the subscription of an account that is being deleted. Unlike
+     * cancel(), it asks Paystack what is running and fails when it gets no
+     * answer, so that nobody is charged for an account they no longer have.
+     */
+    public function endForGood(CustomerSubscription $subscription): void
+    {
+        $remote = $this->remote($subscription);
+
+        if ($remote !== null && in_array($remote['status'] ?? null, ['active', 'attention'], true)) {
+            $this->client->disableSubscription((string) ($remote['subscription_code'] ?? ''), (string) ($remote['email_token'] ?? ''));
+        }
+
+        $subscription->update([
+            'current_subscription_key' => null,
+            'status' => 'canceled',
+            'canceled_at' => $subscription->canceled_at ?? now(),
+            'ended_at' => now(),
+        ]);
+    }
+
+    /**
+     * The subscription as Paystack has it, or null when it has none.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function remote(CustomerSubscription $subscription): ?array
+    {
+        $code = $subscription->stripe_subscription_id;
+
+        try {
+            if (! str_starts_with($code, self::PENDING)) {
+                return $this->client->subscription($code);
+            }
+
+            $plan = data_get($subscription->metadata, 'paystack_plan_code');
+
+            return is_string($plan) ? ($this->client->subscriptions($subscription->stripe_customer_id, $plan)[0] ?? null) : null;
+        } catch (RuntimeException $e) {
+            if ($e->getCode() === 404) {
+                return null;
+            }
+
+            throw $e;
+        }
     }
 
     /**
@@ -439,6 +489,11 @@ class PaystackBilling
 
         if ($pending === null) {
             return;
+        }
+
+        // Ended before Paystack had set it up, such as by deleting the account.
+        if ($pending->ended_at !== null) {
+            $this->client->disableSubscription($code, (string) ($data['email_token'] ?? ''));
         }
 
         $pending->update([
