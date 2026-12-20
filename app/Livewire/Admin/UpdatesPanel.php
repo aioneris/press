@@ -137,34 +137,39 @@ class UpdatesPanel extends Component implements HasActions, HasSchemas
             ->icon('heroicon-o-arrow-up-circle')
             ->visible(fn () => $this->updateAvailable() && $this->activeUpdate() === null)
             ->modalHeading(fn () => 'Update to '.($this->release()['tag'] ?? '').'?')
-            ->modalDescription('The site shows its maintenance page while it updates, usually for a few minutes. Back up the database first.')
+            ->modalDescription('Back up your database first. Visitors will see a maintenance page for a few minutes.')
             ->modalIcon('heroicon-o-arrow-up-circle')
             ->modalWidth(fn () => $this->overwrites() === [] ? null : '3xl')
-            // The button stays in view however long the list of files is.
-            ->stickyModalFooter()
+            // Keep the confirmation field and buttons in the same scrollable area.
+            ->stickyModalFooter(false)
+            ->extraModalWindowAttributes(['class' => 'cp-update-dialog'])
             ->schema([
                 CheckboxList::make('keep')
-                    ->label(fn () => 'Your changes the update would overwrite ('.count($this->overwrites()).')')
-                    ->helperText(fn () => new HtmlString(
-                        '<strong>Ticked files keep your version</strong>; untick a file to take the release version. '
-                        .'A copy of every file is saved first, whatever you choose.'
-                        .(($untouched = count($this->reviewChanges()) - count($this->overwrites())) > 0
-                            ? ' '.$untouched.' other changed '.($untouched === 1 ? 'file is' : 'files are').' not touched by the update and '.($untouched === 1 ? 'stays' : 'stay').' as '.($untouched === 1 ? 'it is' : 'they are').'.'
-                            : '')
-                    ))
+                    ->label(fn () => 'Files to review ('.count($this->overwrites()).')')
+                    ->aboveContent('Keep files checked to preserve your changes. Uncheck them to use the release version.')
+                    ->helperText(function (): string {
+                        $other = count($this->reviewChanges()) - count($this->overwrites());
+
+                        return 'Files are backed up before the update.'.match (true) {
+                            $other === 1 => ' One other file will stay unchanged.',
+                            $other > 1 => " {$other} other files will stay unchanged.",
+                            default => '',
+                        };
+                    })
                     ->options(fn () => collect($this->overwrites())->mapWithKeys(fn (array $file) => [$file['path'] => $file['path']])->all())
-                    ->descriptions(fn () => collect($this->overwrites())->mapWithKeys(fn (array $file) => [$file['path'] => $this->describeChange($file)])->all())
+                    ->descriptions(fn () => collect($this->overwrites())->mapWithKeys(fn (array $file) => [$file['path'] => $this->describeChange($file, compact: true)])->all())
                     ->default(fn () => array_column($this->overwrites(), 'path'))
                     ->bulkToggleable()
                     ->searchable(fn () => count($this->overwrites()) > 8)
-                    // A long list scrolls on its own, so the confirmation box below stays in view.
-                    ->extraAttributes(['style' => 'max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; padding-inline-end: 0.5rem;'])
+                    ->gridDirection('row')
+                    ->extraAttributes(['class' => 'cp-update-files'])
                     ->visible(fn () => $this->overwrites() !== []),
                 TextInput::make('confirm')
                     ->label(fn () => 'Type '.($this->release()['tag'] ?? '').' to confirm')
-                    // Copies the version, ready to paste into the box below.
-                    ->hintAction(
+                    ->suffixAction(
                         Action::make('copyVersion')
+                            ->iconButton()
+                            ->tooltip('Copy version')
                             ->label(fn () => 'Copy '.($this->release()['tag'] ?? ''))
                             ->icon(Heroicon::ClipboardDocument)
                             ->color('gray')
@@ -293,13 +298,17 @@ class UpdatesPanel extends Component implements HasActions, HasSchemas
     /**
      * @param  array{path: string, change: string, incoming: bool|null}  $file
      */
-    public function describeChange(array $file): HtmlString
+    public function describeChange(array $file, bool $compact = false): HtmlString
     {
         $what = match ($file['change']) {
             'added' => 'Added on this site',
             'deleted' => 'Deleted on this site',
             default => 'Edited on this site',
         };
+
+        if ($compact) {
+            return new HtmlString($what.' · '.($file['incoming'] ? 'Also changed in this release' : 'Release changes unknown'));
+        }
 
         $incoming = match ($file['incoming']) {
             true => '<span class="font-medium text-amber-600 dark:text-amber-400">The update changes this file too: keeping yours skips those changes.</span>',
