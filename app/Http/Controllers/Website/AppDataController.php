@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Website;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Website\Concerns\ReadsAppForms;
 use App\Models\AppRecord;
 use App\Models\ContentCollection;
 use App\Models\Entry;
@@ -17,7 +18,6 @@ use App\Services\Content\ContentPublisher;
 use App\Services\Content\Exceptions\ContentConflictException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -27,6 +27,8 @@ use Illuminate\Validation\ValidationException;
  */
 class AppDataController extends Controller
 {
+    use ReadsAppForms;
+
     public function __construct(
         private readonly Records $records,
         private readonly RecordQuery $query,
@@ -178,43 +180,6 @@ class AppDataController extends Controller
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    private function input(Request $request): array
-    {
-        $values = $request->input('values');
-
-        return is_array($values) ? $values : [];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function removed(Request $request): array
-    {
-        return array_values(array_filter((array) $request->input('removed'), is_string(...)));
-    }
-
-    /**
-     * @param  array<string, array<string, mixed>>  $asked
-     * @return array<string, UploadedFile>
-     */
-    private function uploads(Request $request, array $asked): array
-    {
-        $uploads = [];
-
-        foreach ($asked as $key => $field) {
-            $file = in_array($field['type'], ['image', 'file'], true) ? $request->file("values.{$key}") : null;
-
-            if ($file instanceof UploadedFile) {
-                $uploads[$key] = $file;
-            }
-        }
-
-        return $uploads;
-    }
-
-    /**
      * @param  callable(): mixed  $change
      */
     private function conflicts(callable $change): void
@@ -224,11 +189,6 @@ class AppDataController extends Controller
         } catch (ContentConflictException) {
             throw ValidationException::withMessages(['conflict' => __('Somebody else changed this in the meantime, so nothing was saved. Copy what you wrote, then reload the page to see the latest version.')]);
         }
-    }
-
-    private function askToSignIn(): RedirectResponse
-    {
-        return redirect()->guest(route('login'))->with('status', __('You were signed out. Sign in to continue.'));
     }
 
     private function thanks(ContentCollection $collection, bool $new): string

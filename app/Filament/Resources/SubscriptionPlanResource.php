@@ -123,8 +123,8 @@ class SubscriptionPlanResource extends Resource
                                                 Toggle::make('is_active')
                                                     ->default(true),
                                                 Toggle::make('is_most_popular')
-                                                    ->label('Most popular')
-                                                    ->helperText('Marks this plan as the featured option on the pricing page.')
+                                                    ->label('Recommended')
+                                                    ->helperText('Shows “Recommended” on this plan on the pricing page.')
                                                     ->default(false),
                                             ])
                                             ->compact()
@@ -287,7 +287,7 @@ class SubscriptionPlanResource extends Resource
                 EditAction::make()
                     ->visible(fn (SubscriptionPlan $record) => auth()->user()?->can('update', $record)),
                 Action::make('markMostPopular')
-                    ->label('Make Most Popular')
+                    ->label('Make recommended')
                     ->icon('heroicon-o-star')
                     ->color('warning')
                     ->requiresConfirmation()

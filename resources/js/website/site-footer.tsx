@@ -141,19 +141,24 @@ export function SiteFooter({ footer, name, privacyChoices = false }: { footer: S
                         )}
                         {privacyChoices && <PrivacyChoicesButton className={LINK} />}
                     </div>
-                    {footer.show_powered_by && (
-                        <p>
-                            Powered by{' '}
-                            <a
-                                href="https://pressbyc.com"
-                                target="_blank"
-                                rel="noopener"
-                                className="text-site-text decoration-site-border hover:text-site-primary inline-flex items-center gap-0.5 font-semibold underline underline-offset-4"
-                            >
-                                Press by C
-                                <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                            </a>
-                        </p>
+                    {(footer.show_powered_by || footer.source_url) && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            {footer.show_powered_by && (
+                                <p>
+                                    Powered by{' '}
+                                    <a
+                                        href="https://pressbyc.com"
+                                        target="_blank"
+                                        rel="noopener"
+                                        className="text-site-text decoration-site-border hover:text-site-primary inline-flex items-center gap-0.5 font-semibold underline underline-offset-4"
+                                    >
+                                        Press by C
+                                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                                    </a>
+                                </p>
+                            )}
+                            {footer.source_url && <FooterLink url={footer.source_url} label="Source code" newTab />}
+                        </div>
                     )}
                 </div>
             </div>

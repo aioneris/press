@@ -35,7 +35,7 @@ export default function WebsiteSearch({ query, results, document_title }: { quer
                         placeholder="Search pages and posts"
                         autoFocus={query === ''}
                         className={cn(
-                            'border-site-border bg-site-background text-site-text placeholder:text-site-text-muted min-w-0 flex-1 rounded-lg border px-4 py-3 text-base',
+                            'border-site-field bg-site-background text-site-text placeholder:text-site-text-muted min-w-0 flex-1 rounded-lg border px-4 py-3 text-base',
                             FOCUS_RING,
                         )}
                     />

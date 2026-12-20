@@ -6,6 +6,7 @@ use App\Models\PlanPrice;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Models\WebhookLog;
+use App\Services\Billing\Paystack\PaystackBilling;
 use App\Services\Billing\SubscriptionService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -301,6 +302,19 @@ test('a member can cancel a paystack subscription at the period end', function (
     Http::assertSent(fn (HttpRequest $request) => $request['code'] === 'SUB_live123' && $request['token'] === 'tok_email');
     expect($subscription->fresh()->canceled_at)->not->toBeNull()
         ->and(data_get($subscription->fresh()->metadata, 'cancel_at_period_end'))->toBeTrue();
+});
+
+test('a subscription that already ends with its period can still be ended at once', function () {
+    $subscription = paystackSubscription(['user_id' => $this->member->id, 'current_subscription_key' => 'user:'.$this->member->id]);
+    Http::fake(['api.paystack.co/subscription/disable' => Http::response(['status' => true, 'data' => []])]);
+
+    app(PaystackBilling::class)->cancel($subscription, immediately: false);
+    // Paystack refuses to stop it twice, so it is not asked again.
+    app(PaystackBilling::class)->cancel($subscription->fresh(), immediately: true);
+
+    Http::assertSentCount(1);
+    expect($subscription->fresh()->status)->toBe('canceled')
+        ->and($subscription->fresh()->ended_at)->not->toBeNull();
 });
 
 test('paystack subscriptions cannot swap plans', function () {

@@ -39,7 +39,7 @@ class ContentCollection extends Model
     public const KIND_RECORD = 'record';
 
     /** What a field saved before these existed has. */
-    private const FIELD_DEFAULTS = ['target' => null, 'max' => null, 'on_delete' => null, 'see' => [], 'change' => []];
+    private const FIELD_DEFAULTS = ['target' => null, 'max' => null, 'on_delete' => null, 'once' => false, 'see' => [], 'change' => []];
 
     protected $guarded = ['*'];
 

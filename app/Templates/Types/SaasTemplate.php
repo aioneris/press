@@ -44,14 +44,9 @@ final class SaasTemplate extends StarterTemplate
             'media' => [
                 'hero' => ['file' => 'product.jpg', 'alt' => 'Abstract artwork in violet tones', 'colors' => ['#4c1d95', '#a855f7'], 'shape' => 'blocks'],
                 'workflow' => ['file' => 'workflow.jpg', 'alt' => 'Abstract artwork in indigo tones', 'colors' => ['#312e81', '#38bdf8'], 'shape' => 'waves'],
-                'logo1' => ['file' => 'customer-one.png', 'alt' => 'Customer logo', 'colors' => ['#4c1d95', '#7c3aed'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
-                'logo2' => ['file' => 'customer-two.png', 'alt' => 'Customer logo', 'colors' => ['#0f172a', '#334155'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
-                'logo3' => ['file' => 'customer-three.png', 'alt' => 'Customer logo', 'colors' => ['#be185d', '#f43f5e'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
-                'logo4' => ['file' => 'customer-four.png', 'alt' => 'Customer logo', 'colors' => ['#0369a1', '#0ea5e9'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
-                'logo5' => ['file' => 'customer-five.png', 'alt' => 'Customer logo', 'colors' => ['#15803d', '#22c55e'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
             ],
             'forms' => [
-                'support' => ['name' => 'Contact support', 'kind' => 'contact', 'success_message' => 'Thanks. Our support team will reply within a few hours.'],
+                'support' => ['name' => 'Contact support', 'kind' => 'contact', 'success_message' => 'Thank you. We have your message and will reply by email.'],
             ],
             'categories' => ['changelog' => 'Changelog', 'guides' => 'Guides'],
             'tags' => ['release' => 'Release', 'tips' => 'Tips'],
@@ -71,20 +66,13 @@ final class SaasTemplate extends StarterTemplate
                             'image_id' => '@media:hero',
                             'buttons' => [$start, ['label' => 'See features', 'url' => '{page:features}', 'style' => 'outline']],
                         ]],
-                        ['type' => 'logos', 'data' => ['variant' => 'row', 'heading' => 'Used by 2,000+ teams', 'grayscale' => true, 'logos' => [
-                            ['media_id' => '@media:logo1', 'name' => 'Customer one'],
-                            ['media_id' => '@media:logo2', 'name' => 'Customer two'],
-                            ['media_id' => '@media:logo3', 'name' => 'Customer three'],
-                            ['media_id' => '@media:logo4', 'name' => 'Customer four'],
-                            ['media_id' => '@media:logo5', 'name' => 'Customer five'],
-                        ]]],
                         ['type' => 'feature_grid', 'data' => ['heading' => 'Everything in one place', 'intro' => 'Replace the spreadsheet, the chat thread and the weekly status meeting.', 'columns' => 3, 'items' => [
                             ['icon' => 'layers', 'title' => 'Boards and lists', 'description' => 'See work the way your team thinks about it.'],
                             ['icon' => 'zap', 'title' => 'Automations', 'description' => 'Move cards, assign people and send reminders automatically.'],
                             ['icon' => 'bar-chart', 'title' => 'Reports', 'description' => 'Know what shipped, what slipped and why.'],
                             ['icon' => 'users', 'title' => 'Guests', 'description' => 'Invite clients to the boards they need, nothing more.'],
-                            ['icon' => 'lock', 'title' => 'Secure by default', 'description' => 'Single sign-on, audit logs and encrypted backups.'],
-                            ['icon' => 'headphones', 'title' => 'Real support', 'description' => 'People who answer, usually within the hour.'],
+                            ['icon' => 'lock', 'title' => 'Secure by default', 'description' => 'Single sign-on and an audit log.'],
+                            ['icon' => 'headphones', 'title' => 'Real support', 'description' => 'People who read your message and answer it.'],
                         ]], 'settings' => ['alignment' => 'center']],
                         ['type' => 'image_text', 'data' => [
                             'media_id' => '@media:workflow', 'alt' => 'Abstract artwork in indigo tones', 'image_position' => 'left',
@@ -92,15 +80,6 @@ final class SaasTemplate extends StarterTemplate
                             'text' => 'Capture requests, plan the week and track delivery without switching tools. Everyone sees the same picture, so nobody has to ask for an update.',
                             'buttons' => [['label' => 'Explore features', 'url' => '{page:features}', 'style' => 'secondary']],
                         ]],
-                        ['type' => 'stats', 'data' => ['animate' => true, 'items' => [
-                            ['value' => '2000', 'suffix' => '+', 'label' => 'Teams'],
-                            ['value' => '99.9', 'suffix' => '%', 'label' => 'Uptime'],
-                            ['value' => '4.8', 'suffix' => '/5', 'label' => 'Average rating'],
-                        ]], 'settings' => ['background' => 'dark', 'alignment' => 'center']],
-                        ['type' => 'testimonials', 'data' => ['variant' => 'featured', 'heading' => 'Teams that switched', 'items' => [
-                            ['quote' => 'We cancelled three tools in the first month. The weekly status meeting went with them.', 'name' => 'Priya Nair', 'position' => 'Head of delivery', 'company' => 'Sample customer'],
-                            ['quote' => 'The first project tool our designers did not complain about.', 'name' => 'Leo Martin', 'position' => 'Design director', 'company' => 'Sample customer'],
-                        ]]],
                         ['type' => 'pricing_table', 'data' => ['heading' => 'Simple pricing', 'intro' => 'Start free for 14 days. No card needed.', 'interval' => 'monthly'], 'settings' => ['anchor' => 'pricing', 'alignment' => 'center']],
                         ['type' => 'faq', 'data' => ['heading' => 'Questions', 'items' => [
                             ['question' => 'Is there a free trial?', 'answer' => 'Yes. Every plan starts with 14 days free, and you do not need a card to start.'],
@@ -154,7 +133,7 @@ final class SaasTemplate extends StarterTemplate
                     'slug' => 'support',
                     'seo' => ['description' => 'Get help from the team behind the product.'],
                     'blocks' => [
-                        ['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => 'How can we help?', 'subheading' => 'Real people, usually within the hour on working days.', 'buttons' => []]],
+                        ['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => 'How can we help?', 'subheading' => 'Write to us and a person will answer.', 'buttons' => []]],
                         ['type' => 'form', 'data' => ['form_id' => '@form:support', 'heading' => 'Contact support', 'intro' => 'Include your account email so we can find you quickly.']],
                     ],
                 ],

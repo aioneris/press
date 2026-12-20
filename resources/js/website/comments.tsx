@@ -3,11 +3,12 @@ import type { SharedData } from '@/types';
 import type { PostComments, PublicComment } from '@/types/website';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { CheckCircle2, Clock, LoaderCircle, MessageSquare, Reply, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { focusFirstError } from './focus-first-error';
 import { FOCUS_RING } from './links';
 
 const INPUT = cn(
-    'border-site-border bg-site-background text-site-text placeholder:text-site-text-muted rounded-site block w-full border px-3.5 py-2.5 text-base',
+    'border-site-field bg-site-background text-site-text placeholder:text-site-text-muted rounded-site block w-full border px-3.5 py-2.5 text-base',
     FOCUS_RING,
 );
 
@@ -41,6 +42,7 @@ function CommentForm({
 }) {
     const { status } = usePage<SharedData>().props;
     const [sent, setSent] = useState<string | null>(null);
+    const ref = useRef<HTMLFormElement>(null);
     // website_url is the honeypot (App\Services\Forms\FormSubmitter::HONEYPOT).
     const { data, setData, post, processing, errors, reset } = useForm({
         body: '',
@@ -61,11 +63,12 @@ function CommentForm({
                 setSent(((page.props as unknown as SharedData).status as string | undefined) ?? status ?? null);
                 onDone?.();
             },
+            onError: () => focusFirstError(ref.current),
         });
     };
 
     return (
-        <form onSubmit={submit} noValidate className="space-y-3" aria-label={parentId ? 'Write a reply' : 'Write a comment'}>
+        <form ref={ref} onSubmit={submit} noValidate className="space-y-3" aria-label={parentId ? 'Write a reply' : 'Write a comment'}>
             {!comments.signed_in && (
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div>
@@ -81,8 +84,13 @@ function CommentForm({
                             required
                             className={INPUT}
                             aria-invalid={errors.name ? true : undefined}
+                            aria-describedby={errors.name ? `${id}-name-error` : undefined}
                         />
-                        {errors.name && <p className="text-site-error mt-1 text-sm">{errors.name}</p>}
+                        {errors.name && (
+                            <p id={`${id}-name-error`} className="text-site-error mt-1 text-sm">
+                                {errors.name}
+                            </p>
+                        )}
                     </div>
                     <div>
                         <label htmlFor={`${id}-email`} className="mb-1.5 block text-sm font-semibold">
@@ -97,8 +105,13 @@ function CommentForm({
                             required
                             className={INPUT}
                             aria-invalid={errors.email ? true : undefined}
+                            aria-describedby={errors.email ? `${id}-email-error` : undefined}
                         />
-                        {errors.email && <p className="text-site-error mt-1 text-sm">{errors.email}</p>}
+                        {errors.email && (
+                            <p id={`${id}-email-error`} className="text-site-error mt-1 text-sm">
+                                {errors.email}
+                            </p>
+                        )}
                     </div>
                 </div>
             )}
@@ -117,8 +130,13 @@ function CommentForm({
                     autoFocus={autoFocus}
                     className={INPUT}
                     aria-invalid={errors.body ? true : undefined}
+                    aria-describedby={errors.body || errors.parent_id ? `${id}-body-error` : undefined}
                 />
-                {(errors.body || errors.parent_id) && <p className="text-site-error mt-1 text-sm">{errors.body ?? errors.parent_id}</p>}
+                {(errors.body || errors.parent_id) && (
+                    <p id={`${id}-body-error`} className="text-site-error mt-1 text-sm">
+                        {errors.body ?? errors.parent_id}
+                    </p>
+                )}
             </div>
             {/* Hidden from people; bots fill it in. */}
             <input

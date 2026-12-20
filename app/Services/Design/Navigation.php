@@ -81,6 +81,7 @@ class Navigation
                 'copyright' => $footer['copyright'] === null ? null : strtr($footer['copyright'], ['{year}' => now()->format('Y'), '{site}' => $this->site->name()]),
                 'legal' => $menu($footer['legal_menu']),
                 'show_powered_by' => $footer['show_powered_by'],
+                'source_url' => $footer['show_source_link'] ? $this->site->sourceUrl() : null,
             ],
             'docs' => ['menu' => $menu($design['docs']['menu'] ?? null)],
         ];

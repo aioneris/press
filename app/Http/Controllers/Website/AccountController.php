@@ -12,6 +12,8 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\Apps\AccessRules;
 use App\Services\Apps\AppRoles;
+use App\Services\Billing\PlanNotEnded;
+use App\Services\Billing\SubscriptionService;
 use App\Services\Website\BlockPresenter;
 use App\Services\Website\ContentAccess;
 use App\Services\Website\Homepage;
@@ -85,7 +87,7 @@ class AccountController extends Controller
         return back();
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, SubscriptionService $plans): RedirectResponse
     {
         $user = $this->member($request);
 
@@ -96,6 +98,13 @@ class AccountController extends Controller
             $request->validate(['confirm' => ['required', 'string', 'current_password']], ['confirm.current_password' => __('That is not your password.')]);
         } elseif (strcasecmp(trim($request->string('confirm')->value()), (string) $user->email) !== 0) {
             throw ValidationException::withMessages(['confirm' => __('Enter the email address of your account.')]);
+        }
+
+        // Before signing out, so that they can read why it did not work.
+        try {
+            $plans->endAllFor($user);
+        } catch (PlanNotEnded $e) {
+            throw ValidationException::withMessages(['confirm' => $e->getMessage()]);
         }
 
         Auth::guard('web')->logout();

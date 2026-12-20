@@ -156,7 +156,7 @@ test('anthropic API errors become request failures without leaking details', fun
 
     expect(fn () => (new AnthropicLanguageModel($client, 'claude-opus-5-5'))->generateJson(pressAiRequest()))
         ->toThrow(fn (LanguageModelException $e) => expect($e->reason)->toBe(LanguageModelException::REQUEST_FAILED)
-            ->and($e->getMessage())->not->toContain('bad'));
+            ->and($e->getMessage())->toBe('The anthropic provider did not accept the key.'));
 });
 
 test('the openai driver asks for strict JSON and does not store responses', function () {

@@ -356,6 +356,7 @@ class Records
         try {
             return DB::transaction(function () use ($actor, $record, $previous, $next, $checked, $lockVersion, $collection, &$stored): AppRecord {
                 $new = ! $record->exists;
+                $this->assertOnce($actor, $record, $next, $previous);
                 $new ? $record->save() : $this->claim($record, (int) $lockVersion);
 
                 foreach ($checked as $key => $upload) {
@@ -390,6 +391,41 @@ class Records
     }
 
     /**
+     * Call it first in the transaction: the person is locked before anything
+     * is read or written, so two forms sent at once come one after the other.
+     *
+     * @param  array<string, mixed>  $next
+     * @param  array<string, mixed>  $previous
+     *
+     * @throws ValidationException
+     */
+    private function assertOnce(?User $actor, AppRecord $record, array $next, array $previous): void
+    {
+        $owner = $record->user_id;
+        $added = [];
+
+        foreach ($owner === null ? [] : $record->collection->fields() as $field) {
+            // Only new links: a record that was there before the rule can still be changed.
+            $links = $field['once'] ? array_diff((array) ($next[$field['key']] ?? []), (array) ($previous[$field['key']] ?? [])) : [];
+            $links === [] ?: $added[] = [$field, array_map(intval(...), $links)];
+        }
+
+        if ($owner === null || $added === []) {
+            return;
+        }
+
+        User::query()->withTrashed()->whereKey($owner)->lockForUpdate()->value('id');
+
+        foreach ($added as [$field, $links]) {
+            if ($this->relationships->taken($owner, $record->collection, $field, $links, $record->exists ? $record->getKey() : null)) {
+                throw ValidationException::withMessages(["values.{$field['key']}" => $actor?->getKey() === $owner
+                    ? __('You have already sent one for this.')
+                    : __('This person already has one for this.')]);
+            }
+        }
+    }
+
+    /**
      * @return array{label: string|null, search_text: string}
      */
     private function derived(AppRecord $record): array
@@ -405,7 +441,9 @@ class Records
 
     private function index(AppRecord $record): void
     {
-        AppRecordValue::query()->where('record_id', $record->getKey())->delete();
+        // By ID, and only when there are any: see Relationships::write().
+        $old = AppRecordValue::query()->where('record_id', $record->getKey())->pluck('id');
+        $old->isEmpty() ?: AppRecordValue::query()->whereKey($old)->delete();
         $rows = [];
 
         foreach ($record->collection->fields() as $field) {

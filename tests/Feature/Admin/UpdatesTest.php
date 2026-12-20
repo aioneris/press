@@ -420,6 +420,10 @@ test('the update dialog lists only the changed files the update would overwrite,
         ->mountAction('update')
         ->assertActionDataSet(['keep' => ['app/Layout.php', 'app/Theme.php']])
         ->assertSee('keeping yours skips those changes')
+        ->tap(function ($panel) {
+            $html = $panel->instance()->mountedActionSchema0->toHtml();
+            expect($html)->toContain('Also changed in this release', 'One other file will stay unchanged.', 'cp-update-files');
+        })
         // A copy button next to the confirm box copies the version to paste in.
         ->assertActionVisible(TestAction::make('copyVersion')->schemaComponent('confirm', 'mountedActionSchema0'))
         ->assertActionHasLabel(TestAction::make('copyVersion')->schemaComponent('confirm', 'mountedActionSchema0'), 'Copy v2.0.0')

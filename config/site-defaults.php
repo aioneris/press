@@ -39,6 +39,15 @@ return [
         'storage.provider' => ['value' => 'r2', 'type' => 'string'],
     ],
 
+    // Errors sent to a Zinalog server (Site Settings > Error logging).
+    'loggingSettings' => [
+        'logging.zinalog.enabled' => ['value' => false, 'type' => 'boolean'],
+        'logging.zinalog.url' => ['value' => '', 'type' => 'string'],
+        'logging.zinalog.api_key' => ['value' => '', 'type' => 'string'],
+        'logging.zinalog.service' => ['value' => '', 'type' => 'string'],
+        'logging.zinalog.level' => ['value' => 'error', 'type' => 'string'],
+    ],
+
     'featuresSettings' => [
         'features.enable_registration' => ['value' => true, 'type' => 'boolean'],
         'features.enable_email_verification' => ['value' => false, 'type' => 'boolean'],

@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\AccountEvent;
 use App\Services\Account\AccountActivity;
+use App\Services\Billing\PlanNotEnded;
+use App\Services\Billing\SubscriptionService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -53,13 +56,20 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, SubscriptionService $plans): RedirectResponse
     {
         $request->validate([
             'password' => ['required', 'current_password'],
         ]);
 
         $user = $request->user();
+
+        // Before signing out, so that they can read why it did not work.
+        try {
+            $plans->endAllFor($user);
+        } catch (PlanNotEnded $e) {
+            throw ValidationException::withMessages(['password' => $e->getMessage()]);
+        }
 
         Auth::logout();
 

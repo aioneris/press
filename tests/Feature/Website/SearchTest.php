@@ -136,3 +136,22 @@ test('the index can be rebuilt from live content', function () {
 test('the header shows a search button by default', function () {
     $this->get('/blog')->assertInertia(fn (Assert $page) => $page->where('design.header.show_search', true));
 });
+
+test('the documentation is searched on its own', function () {
+    $docs = fn (string $query) => $this->getJson('/search/docs?q='.urlencode($query))->assertOk()->json('results');
+    publishContent(Page::class, pageInput(['title' => 'Installing Press', 'slug' => 'docs/install', 'template' => 'docs', 'blocks' => [['type' => 'rich_text', 'data' => ['content' => richText('Run composer first.')]]]]), $this->editor);
+    publishContent(Page::class, pageInput(['title' => 'Installing a kitchen', 'slug' => 'kitchen']), $this->editor);
+    publishContent(Post::class, postInput(['title' => 'Installing news', 'slug' => 'news']), $this->editor);
+    publishContent(Page::class, pageInput(['title' => 'Installing in secret', 'slug' => 'docs/secret', 'template' => 'docs', 'visibility' => 'private']), $this->editor);
+    app(ContentDraftService::class)->create($this->editor, Page::class, pageInput(['title' => 'Installing later', 'slug' => 'docs/later', 'template' => 'docs']));
+
+    expect($docs('installing'))->toBe([['title' => 'Installing Press', 'url' => '/docs/install', 'snippet' => 'Run composer first.']])
+        ->and($docs('composer'))->toHaveCount(1)
+        ->and($docs('kitchen'))->toBe([])
+        ->and($docs('i'))->toBe([])
+        ->and($docs(''))->toBe([]);
+    $this->getJson('/search/docs?q[]=x')->assertOk()->assertExactJson(['results' => []]);
+
+    setSetting(Features::PUBLIC_SEARCH, 'false');
+    $this->getJson('/search/docs?q=installing')->assertNotFound();
+});

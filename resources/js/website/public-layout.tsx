@@ -27,7 +27,17 @@ function fallbackDesign(blog: boolean): SiteDesign {
             show_search: true,
             mobile_navigation: 'dropdown',
         },
-        footer: { columns: [], show_logo: false, description: null, contact: {}, social: [], copyright: null, legal: [], show_powered_by: true },
+        footer: {
+            columns: [],
+            show_logo: false,
+            description: null,
+            contact: {},
+            social: [],
+            copyright: null,
+            legal: [],
+            show_powered_by: true,
+            source_url: null,
+        },
     };
 }
 

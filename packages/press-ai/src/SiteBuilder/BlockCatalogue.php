@@ -11,13 +11,15 @@ use App\Blocks\BlockRegistry;
  *
  * Left out: blocks that point at records the builder does not create
  * (posts, plans, reusable sections, files), need real web addresses it
- * would have to invent (video), or only make sense on long articles.
+ * would have to invent (video), or only make sense on long articles. Reviews
+ * and client logos are left out too: made-up ones are against the law in
+ * many countries, and the owner adds the real ones.
  */
 final class BlockCatalogue
 {
     public const TYPES = [
         'hero', 'rich_text', 'image', 'image_text', 'gallery', 'feature_grid', 'services',
-        'call_to_action', 'faq', 'testimonials', 'team', 'logos', 'stats', 'portfolio',
+        'call_to_action', 'faq', 'team', 'stats', 'portfolio',
         'contact_details', 'opening_hours', 'social_links', 'announcement', 'form', 'spacer',
     ];
 

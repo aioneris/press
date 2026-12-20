@@ -44,13 +44,9 @@ final class CorporateTemplate extends StarterTemplate
             'media' => [
                 'hero' => ['file' => 'office.jpg', 'alt' => 'Abstract artwork in blue tones', 'colors' => ['#1e3a8a', '#0ea5e9'], 'shape' => 'waves'],
                 'team' => ['file' => 'team.jpg', 'alt' => 'Abstract artwork in teal tones', 'colors' => ['#0f766e', '#22d3ee'], 'shape' => 'circles'],
-                'logo1' => ['file' => 'client-one.png', 'alt' => 'Client logo', 'colors' => ['#334155', '#475569'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
-                'logo2' => ['file' => 'client-two.png', 'alt' => 'Client logo', 'colors' => ['#1e40af', '#3b82f6'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
-                'logo3' => ['file' => 'client-three.png', 'alt' => 'Client logo', 'colors' => ['#0f766e', '#14b8a6'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
-                'logo4' => ['file' => 'client-four.png', 'alt' => 'Client logo', 'colors' => ['#7c2d12', '#ea580c'], 'shape' => 'mark', 'width' => 480, 'height' => 160],
             ],
             'forms' => [
-                'contact' => ['name' => 'Contact the team', 'kind' => 'enquiry', 'success_message' => 'Thank you. We will reply within one working day.'],
+                'contact' => ['name' => 'Contact the team', 'kind' => 'enquiry', 'success_message' => 'Thank you. We have your message and will reply by email.'],
             ],
             'categories' => ['news' => 'News', 'insights' => 'Insights'],
             'tags' => ['strategy' => 'Strategy', 'operations' => 'Operations'],
@@ -69,32 +65,17 @@ final class CorporateTemplate extends StarterTemplate
                             'image_id' => '@media:hero',
                             'buttons' => [$contact, ['label' => 'Our services', 'url' => '{page:services}', 'style' => 'outline']],
                         ]],
-                        ['type' => 'logos', 'data' => ['variant' => 'row', 'heading' => 'Trusted by teams across the region', 'grayscale' => true, 'logos' => [
-                            ['media_id' => '@media:logo1', 'name' => 'Client one'],
-                            ['media_id' => '@media:logo2', 'name' => 'Client two'],
-                            ['media_id' => '@media:logo3', 'name' => 'Client three'],
-                            ['media_id' => '@media:logo4', 'name' => 'Client four'],
-                        ]]],
                         ['type' => 'services', 'data' => ['heading' => 'How we help', 'intro' => 'Focused engagements with a clear scope, a fixed price and a named lead.', 'columns' => 3, 'items' => [
                             ['icon' => 'lightbulb', 'title' => 'Strategy', 'description' => 'A plan for the next three years that your whole team understands.', 'link_label' => 'Learn more', 'link_url' => '{page:services}'],
                             ['icon' => 'layers', 'title' => 'Operations', 'description' => 'Simpler processes, clearer roles and fewer things falling through the cracks.', 'link_label' => 'Learn more', 'link_url' => '{page:services}'],
                             ['icon' => 'bar-chart', 'title' => 'Finance', 'description' => 'Budgets, forecasts and reporting you can make decisions with.', 'link_label' => 'Learn more', 'link_url' => '{page:services}'],
                         ]]],
-                        ['type' => 'stats', 'data' => ['heading' => 'Results that last', 'animate' => true, 'items' => [
-                            ['value' => '140', 'suffix' => '+', 'label' => 'Clients advised'],
-                            ['value' => '15', 'label' => 'Years in practice'],
-                            ['value' => '94', 'suffix' => '%', 'label' => 'Clients who return'],
-                        ]], 'settings' => ['background' => 'muted', 'alignment' => 'center']],
                         ['type' => 'image_text', 'data' => [
                             'media_id' => '@media:team', 'alt' => 'Abstract artwork in teal tones', 'image_position' => 'right',
-                            'eyebrow' => 'About us', 'heading' => 'A small team with senior experience',
-                            'text' => 'Every engagement is led by a partner who has run a business themselves. We work alongside your people, not over their heads, and we leave behind tools your team can keep using.',
-                            'buttons' => [['label' => 'Meet the team', 'url' => '{page:about}', 'style' => 'secondary']],
+                            'eyebrow' => 'About us', 'heading' => 'Who you will work with',
+                            'text' => 'We work alongside your people, not over their heads, and we leave behind tools your team can keep using.',
+                            'buttons' => [['label' => 'About us', 'url' => '{page:about}', 'style' => 'secondary']],
                         ]],
-                        ['type' => 'testimonials', 'data' => ['variant' => 'grid', 'heading' => 'What clients say', 'items' => [
-                            ['quote' => 'In three months we went from guessing to knowing. The plan is still on the wall a year later.', 'name' => 'Amara Okafor', 'position' => 'Managing director', 'company' => 'Sample client'],
-                            ['quote' => 'Practical, honest and quick. They found savings we had missed for years.', 'name' => 'Daniel Price', 'position' => 'Operations lead', 'company' => 'Sample client'],
-                        ]]],
                         ['type' => 'post_list', 'data' => ['variant' => 'grid', 'heading' => 'Latest news', 'source' => 'latest', 'count' => 3, 'show_more_link' => true]],
                         ['type' => 'call_to_action', 'data' => ['variant' => 'centered', 'heading' => 'Ready to talk?', 'text' => 'Book a free 30-minute call. No obligation, just an honest conversation about where you are.', 'buttons' => [$contact]], 'settings' => ['background' => 'primary']],
                     ],
@@ -104,18 +85,13 @@ final class CorporateTemplate extends StarterTemplate
                     'slug' => 'about',
                     'seo' => ['description' => 'Who we are, how we work and the people you will work with.'],
                     'blocks' => [
-                        ['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => 'About us', 'subheading' => 'Independent advisers for owner-led companies since 2010.', 'buttons' => []]],
+                        ['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => 'About us', 'subheading' => 'Advice for owner-led companies.', 'buttons' => []]],
                         $this->richText(
                             $this->heading('Our story'),
-                            $this->paragraph('We started as two former operators who kept seeing the same problems in good companies: plans nobody followed, processes nobody owned and numbers nobody trusted. Fifteen years later we are a team of twelve, still fixing those problems one client at a time.'),
+                            $this->paragraph('Write your own story here: how the company started, what it does and who it is for. Add a Team block to introduce the people visitors will meet, and a Testimonials block once clients have given you their words and agreed that you may show them.'),
                             $this->heading('How we work'),
                             $this->bullets(['A named partner leads every engagement.', 'Fixed prices agreed before we start.', 'We hand over everything we build.']),
                         ),
-                        ['type' => 'team', 'data' => ['heading' => 'Leadership', 'columns' => 3, 'members' => [
-                            ['name' => 'Ruth Adeyemi', 'role' => 'Managing partner', 'bio' => 'Twenty years running and advising service businesses.'],
-                            ['name' => 'Tomás Ferreira', 'role' => 'Operations partner', 'bio' => 'Former head of operations at a national logistics firm.'],
-                            ['name' => 'Hannah Kim', 'role' => 'Finance partner', 'bio' => 'Chartered accountant and former finance director.'],
-                        ]]],
                     ],
                 ],
                 'services' => [
@@ -132,7 +108,7 @@ final class CorporateTemplate extends StarterTemplate
                         ['type' => 'faq', 'data' => ['heading' => 'Common questions', 'items' => [
                             ['question' => 'How long does an engagement take?', 'answer' => 'Most strategy and operations projects take six to ten weeks. Finance support runs month to month.'],
                             ['question' => 'Do you work with companies outside the region?', 'answer' => 'Yes. Much of our work happens remotely, with on-site days where they help.'],
-                            ['question' => 'What happens after the project?', 'answer' => 'You keep everything we produce. Many clients book a short check-in six months later.'],
+                            ['question' => 'What happens after the project?', 'answer' => 'You keep everything we produce.'],
                         ]]],
                         ['type' => 'call_to_action', 'data' => ['variant' => 'split', 'heading' => 'Not sure where to start?', 'text' => 'Tell us what is on your mind and we will suggest the smallest useful next step.', 'buttons' => [$contact]], 'settings' => ['background' => 'muted']],
                     ],
@@ -142,7 +118,7 @@ final class CorporateTemplate extends StarterTemplate
                     'slug' => 'contact',
                     'seo' => ['description' => 'Get in touch to arrange a free first conversation.'],
                     'blocks' => [
-                        ['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => 'Contact us', 'subheading' => 'We reply to every message within one working day.', 'buttons' => []]],
+                        ['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => 'Contact us', 'subheading' => 'Tell us what you need and we will reply by email.', 'buttons' => []]],
                         ['type' => 'form', 'data' => ['form_id' => '@form:contact', 'heading' => 'Send us a message', 'intro' => 'Tell us a little about your company and what you need.']],
                         ['type' => 'contact_details', 'data' => ['heading' => 'Other ways to reach us', 'source' => 'site']],
                     ],

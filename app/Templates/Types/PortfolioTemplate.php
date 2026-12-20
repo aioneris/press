@@ -67,7 +67,7 @@ final class PortfolioTemplate extends StarterTemplate
             'features' => ['features.blog' => true, 'features.contact_forms' => true],
             'media' => $media,
             'forms' => [
-                'enquiry' => ['name' => 'Project enquiry', 'kind' => 'enquiry', 'success_message' => 'Thank you. I will be in touch within two working days.'],
+                'enquiry' => ['name' => 'Project enquiry', 'kind' => 'enquiry', 'success_message' => 'Thank you. I have your message and will reply by email.'],
             ],
             'categories' => ['journal' => 'Journal'],
             'tags' => ['process' => 'Process'],
@@ -88,9 +88,6 @@ final class PortfolioTemplate extends StarterTemplate
                             ['icon' => 'book-open', 'title' => 'Print', 'description' => 'Books, posters and packaging people keep.'],
                             ['icon' => 'code', 'title' => 'Digital', 'description' => 'Websites and product interfaces that are a pleasure to use.'],
                         ]], 'settings' => ['background' => 'muted']],
-                        ['type' => 'testimonials', 'data' => ['variant' => 'featured', 'items' => [
-                            ['quote' => 'Calm, thoughtful and quick. The new identity has changed how customers see us.', 'name' => 'Maya Chen', 'position' => 'Founder', 'company' => 'Sample client'],
-                        ]]],
                         ['type' => 'call_to_action', 'data' => ['variant' => 'split', 'heading' => 'Have a project in mind?', 'text' => 'I take on a small number of projects each season. Tell me about yours.', 'buttons' => [$talk]]],
                     ],
                 ],
@@ -102,14 +99,9 @@ final class PortfolioTemplate extends StarterTemplate
                         ['type' => 'image_text', 'data' => [
                             'media_id' => '@media:studio', 'alt' => 'Illustration of designers at work in a bright studio', 'image_position' => 'left',
                             'eyebrow' => 'About', 'heading' => 'A one-person studio, on purpose',
-                            'text' => 'I have worked with cafés, galleries, publishers and start-ups for over ten years. Staying small means you work with me directly, from the first sketch to the final file.',
+                            'text' => 'Write a little about yourself and the people you work for here. Staying small means you work with me directly, from the first sketch to the final file.',
                             'buttons' => [$talk],
                         ]],
-                        ['type' => 'stats', 'data' => ['animate' => true, 'items' => [
-                            ['value' => '10', 'suffix' => '+', 'label' => 'Years'],
-                            ['value' => '80', 'suffix' => '+', 'label' => 'Projects'],
-                            ['value' => '6', 'label' => 'Awards'],
-                        ]], 'settings' => ['alignment' => 'center']],
                         $this->richText(
                             $this->heading('How a project works'),
                             $this->bullets(['A short call to understand what you need.', 'A written proposal with a fixed price.', 'Two rounds of ideas, then refinement.', 'Final files and a simple guide to using them.']),
@@ -122,7 +114,7 @@ final class PortfolioTemplate extends StarterTemplate
                     'template' => 'narrow',
                     'seo' => ['description' => 'Tell me about your project.'],
                     'blocks' => [
-                        ['type' => 'form', 'data' => ['form_id' => '@form:enquiry', 'heading' => 'Tell me about your project', 'intro' => 'A few lines is plenty. I reply within two working days.']],
+                        ['type' => 'form', 'data' => ['form_id' => '@form:enquiry', 'heading' => 'Tell me about your project', 'intro' => 'A few lines is plenty.']],
                         ['type' => 'social_links', 'data' => ['variant' => 'icons', 'heading' => 'Elsewhere', 'source' => 'site']],
                     ],
                 ],

@@ -30,6 +30,11 @@ function sectionTarget(link: HTMLAnchorElement): HTMLElement | null {
         return null;
     }
 
+    // "?city=lagos#homes" asks for other content, not only another place on this page.
+    if (url.search !== '' && url.search !== window.location.search) {
+        return null;
+    }
+
     return document.getElementById(decodeURIComponent(url.hash.slice(1)));
 }
 

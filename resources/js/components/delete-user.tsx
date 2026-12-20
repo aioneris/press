@@ -34,7 +34,7 @@ export default function DeleteUser() {
     return (
         <Panel icon={Trash2} variant="danger" title="Delete account" description="Removes your account and its data for good.">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-muted-foreground text-sm">This cannot be undone. Cancel any paid plan first.</p>
+                <p className="text-muted-foreground text-sm">This cannot be undone. Any paid plan ends straight away and is not charged again.</p>
 
                 <Dialog>
                     <DialogTrigger asChild>

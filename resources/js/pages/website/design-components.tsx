@@ -52,14 +52,14 @@ const SAMPLE_BLOCKS: PublicBlock[] = [
             items: [
                 {
                     quote: 'A quote shown in a card, to check readability on surfaces.',
-                    name: 'Sam Rivera',
+                    name: 'Example name',
                     position: 'Founder',
                     company: 'Northwind',
                     image: null,
                 },
                 {
                     quote: 'Another quote with a longer line of text so you can judge the line height.',
-                    name: 'Ada Okafor',
+                    name: 'Example name',
                     position: null,
                     company: null,
                     image: null,

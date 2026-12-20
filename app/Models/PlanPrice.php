@@ -41,6 +41,16 @@ class PlanPrice extends Model
         'is_active' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        // Stripe prices are immutable. Resolve a new ID for future purchases after an edit.
+        static::updating(function (self $price): void {
+            if ($price->isDirty(['amount', 'interval']) && ! $price->isDirty('stripe_price_id')) {
+                $price->stripe_price_id = null;
+            }
+        });
+    }
+
     public function plan(): BelongsTo
     {
         return $this->belongsTo(SubscriptionPlan::class, 'plan_id');

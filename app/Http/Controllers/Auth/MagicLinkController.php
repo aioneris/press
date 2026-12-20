@@ -82,6 +82,7 @@ class MagicLinkController extends Controller
         $request->validate([
             'email' => ['required', 'email'],
             'code' => ['required', 'string', 'max:100'],
+            'remember' => ['nullable', 'boolean'],
         ]);
 
         $back = fn (string $message) => redirect()->route('login', ['mode' => $request->session()->has(self::SESSION_EMAIL) ? 'code' : 'email'])
@@ -118,10 +119,11 @@ class MagicLinkController extends Controller
     private function signIn(Request $request, User $user): RedirectResponse
     {
         if (TwoFactorChallenge::required($user)) {
-            return TwoFactorChallenge::start($user, remember: true);
+            return TwoFactorChallenge::start($user, remember: $request->boolean('remember'));
         }
 
-        Auth::login($user, true);
+        // A cookie that outlives the visit only for those who ask for it.
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard'));

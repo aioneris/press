@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\UsersAndRoles;
 use App\Filament\Resources\RoleResource\Pages;
 use App\Filament\Resources\RoleResource\RelationManagers\UsersRelationManager;
 use App\Filament\Roles\RolePermissions;
@@ -128,7 +129,7 @@ class RoleResource extends Resource implements HasShieldPermissions
 
     public static function getCluster(): ?string
     {
-        return Utils::getResourceCluster() ?? static::$cluster;
+        return Utils::getResourceCluster() ?? UsersAndRoles::class;
     }
 
     public static function getModel(): string
@@ -149,11 +150,6 @@ class RoleResource extends Resource implements HasShieldPermissions
     public static function shouldRegisterNavigation(): bool
     {
         return true;
-    }
-
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        return __('message.system_group');
     }
 
     public static function getNavigationLabel(): string

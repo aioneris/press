@@ -172,7 +172,7 @@ test('a website moves to a fresh install with every reference pointing at the ne
     $report = importSite($path, ['design' => true, 'settings' => true]);
 
     expect($report)->ok->toBeTrue()->errors->toBe([])->renamed->toBe([])
-        ->and($report['created'])->toMatchArray(['pages' => 5, 'posts' => 2, 'sections' => 1, 'forms' => 1, 'media' => 6, 'categories' => 2, 'tags' => 2]);
+        ->and($report['created'])->toMatchArray(['pages' => 5, 'posts' => 2, 'sections' => 1, 'forms' => 1, 'media' => 2, 'categories' => 2, 'tags' => 2]);
 
     $home = Page::query()->where('published_slug', 'home')->sole();
     expect(app(Homepage::class)->configuredId())->toBe($home->id);

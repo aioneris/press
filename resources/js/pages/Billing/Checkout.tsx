@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { moveWithArrowKeys } from '@/lib/arrow-keys';
 import { cn } from '@/lib/utils';
 import { formatBillingPrice } from '@/modules/billing/lib/format';
 import { billingJsonRequest } from '@/modules/billing/lib/request';
@@ -285,6 +286,9 @@ export default function CheckoutPage({ plan, price, interval, currency, gateways
     const isFree = price.amount === 0;
     const amount = formatBillingPrice(price.amount, currency);
     const per = interval === 'annually' ? 'year' : 'month';
+    // A bank transfer or crypto payment always covers one period, whatever the cards do.
+    const automatic = !isFree && !eachPeriod && (gateway === 'stripe' || gateway === 'paystack');
+    const trialDays = automatic && gateway === 'stripe' ? price.trial_days : 0;
     const payLabel = eachPeriod ? `Pay ${amount} for one ${per}` : `Pay ${amount} per ${per}`;
     const renew = renewing?.id ?? null;
 
@@ -338,7 +342,12 @@ export default function CheckoutPage({ plan, price, interval, currency, gateways
                             ) : (
                                 <>
                                     {gateways.length > 1 && (
-                                        <div role="radiogroup" aria-label="Payment method" className="grid gap-3 sm:grid-cols-2">
+                                        <div
+                                            role="radiogroup"
+                                            aria-label="Payment method"
+                                            onKeyDown={moveWithArrowKeys}
+                                            className="grid gap-3 sm:grid-cols-2"
+                                        >
                                             {gateways.map((option) => {
                                                 const Icon = GATEWAY_ICONS[option.key];
 
@@ -348,6 +357,7 @@ export default function CheckoutPage({ plan, price, interval, currency, gateways
                                                         type="button"
                                                         role="radio"
                                                         aria-checked={gateway === option.key}
+                                                        tabIndex={gateway === option.key ? 0 : -1}
                                                         onClick={() => setGateway(option.key)}
                                                         className={cn(
                                                             'focus-visible:ring-ring flex items-start gap-3 rounded-lg border p-4 text-left text-sm transition focus-visible:ring-2 focus-visible:outline-none',
@@ -406,12 +416,20 @@ export default function CheckoutPage({ plan, price, interval, currency, gateways
                         <dl className="space-y-2 border-t pt-4">
                             <div className="flex justify-between">
                                 <dt className="text-muted-foreground">Billed</dt>
-                                <dd>{eachPeriod ? `One ${per}, renewed by you` : interval === 'annually' ? 'Every year' : 'Every month'}</dd>
+                                <dd>
+                                    {isFree
+                                        ? 'Free'
+                                        : automatic
+                                          ? interval === 'annually'
+                                              ? 'Every year'
+                                              : 'Every month'
+                                          : `One ${per}, renewed by you`}
+                                </dd>
                             </div>
-                            {price.trial_days > 0 && gateway === 'stripe' && (
+                            {trialDays > 0 && (
                                 <div className="flex justify-between">
                                     <dt className="text-muted-foreground">Free trial</dt>
-                                    <dd>{price.trial_days} days</dd>
+                                    <dd>{trialDays} days</dd>
                                 </div>
                             )}
                             <div className="flex justify-between border-t pt-3 text-base font-semibold">
@@ -422,9 +440,16 @@ export default function CheckoutPage({ plan, price, interval, currency, gateways
                                 </dd>
                             </div>
                         </dl>
-                        <p className="text-muted-foreground text-xs">
-                            Cancel any time from your dashboard. You keep access until the end of the period you paid for.
-                        </p>
+                        <div className="text-muted-foreground space-y-2 text-sm">
+                            {automatic && (
+                                <p className="text-foreground">
+                                    {trialDays > 0 ? `Free for ${trialDays} days. After that the` : 'The'} plan renews by itself every {per} for{' '}
+                                    {amount} until you cancel.
+                                </p>
+                            )}
+                            {!isFree && !automatic && <p>You pay once. The plan does not renew by itself.</p>}
+                            <p>Cancel any time from your dashboard. You keep access until the end of the period you paid for.</p>
+                        </div>
                     </CardContent>
                 </Card>
             </div>

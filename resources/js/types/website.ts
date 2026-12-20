@@ -155,7 +155,8 @@ export interface AppItem {
     fields: EntryField[];
     live_url: string | null;
     lock_version: number;
-    moves: { key: string; label: string }[];
+    /** "closes": there is no way back for the member, so they are asked first. */
+    moves: { key: string; label: string; closes: boolean }[];
     move_action: string;
     edit: AppForm | null;
     delete_action: string | null;
@@ -534,6 +535,8 @@ export interface SiteFooter {
     copyright: string | null;
     legal: NavLink[];
     show_powered_by: boolean;
+    /** Where to get the source code of this website's software; null hides the link. */
+    source_url: string | null;
 }
 
 export interface SiteDesign {

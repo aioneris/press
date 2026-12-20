@@ -26,9 +26,28 @@ const PROVIDER_COOKIES = /^(_ga|_gid|_gat|_pk_|mtm_|matomo_|_pk_id|_pk_ses)/;
 
 type Choice = 'granted' | 'denied' | null;
 
+/** Visitors are asked again after six months. */
+const CHOICE_DAYS = 182;
+
+/**
+ * The browser says not to track: Global Privacy Control or Do Not Track.
+ * Counts as a no until the visitor says yes here themselves.
+ */
+function browserSaysNo(): boolean {
+    const browser = window.navigator as Navigator & { globalPrivacyControl?: boolean };
+
+    return browser.globalPrivacyControl === true || browser.doNotTrack === '1';
+}
+
 function readChoice(): Choice {
     try {
         const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null');
+
+        const age = Date.now() - Date.parse(stored?.at ?? '');
+
+        if (!(age < CHOICE_DAYS * 86_400_000)) {
+            return null;
+        }
 
         return stored?.analytics === true ? 'granted' : stored?.analytics === false ? 'denied' : null;
     } catch {
@@ -140,7 +159,8 @@ export function Analytics({ config, disabled }: { config: AnalyticsConfig | null
         return () => window.removeEventListener(OPEN_EVENT, show);
     }, []);
 
-    const allowed = !!config && !disabled && ready && (!config.consent_required || choice === 'granted');
+    // Sites that do not ask still respect a browser set to refuse tracking.
+    const allowed = !!config && !disabled && ready && (choice === 'granted' || (!config.consent_required && !browserSaysNo()));
 
     useEffect(() => {
         if (!allowed || !config) {
@@ -169,11 +189,15 @@ export function Analytics({ config, disabled }: { config: AnalyticsConfig | null
         [choice],
     );
 
-    if (!config || disabled || !config.consent_required || !ready || (choice !== null && !open)) {
+    if (!config || disabled || !config.consent_required || !ready || (!open && (choice !== null || browserSaysNo()))) {
         return null;
     }
 
-    const button = cn('rounded-site-button min-h-11 px-5 text-sm font-semibold transition', FOCUS_RING);
+    // Saying no is as easy as saying yes: both buttons look the same.
+    const button = cn(
+        'rounded-site-button bg-site-primary text-site-primary-contrast min-h-11 px-5 text-sm font-semibold transition hover:opacity-90',
+        FOCUS_RING,
+    );
 
     return (
         <section
@@ -196,15 +220,11 @@ export function Analytics({ config, disabled }: { config: AnalyticsConfig | null
                 )}
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
-                <button
-                    type="button"
-                    onClick={() => decide(true)}
-                    className={cn(button, 'bg-site-primary text-site-primary-contrast hover:opacity-90')}
-                >
-                    Accept analytics
+                <button type="button" onClick={() => decide(false)} className={button}>
+                    Reject analytics
                 </button>
-                <button type="button" onClick={() => decide(false)} className={cn(button, 'border-site-border hover:bg-site-muted border')}>
-                    No thanks
+                <button type="button" onClick={() => decide(true)} className={button}>
+                    Accept analytics
                 </button>
                 {choice !== null && (
                     <p className="text-site-text-muted self-center text-xs">Currently: {choice === 'granted' ? 'accepted' : 'declined'}</p>

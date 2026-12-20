@@ -21,7 +21,6 @@ final class RichTextRenderer
         'bulletList' => 'ul',
         'listItem' => 'li',
         'blockquote' => 'blockquote',
-        'table' => 'table',
         'tableRow' => 'tr',
     ];
 
@@ -108,6 +107,8 @@ final class RichTextRenderer
             'heading' => $this->heading($node, $attrs),
             'orderedList' => $this->orderedList($node, $attrs),
             'codeBlock' => $this->codeBlock($node, $attrs),
+            // Wide tables scroll in a box of their own, which the keyboard can reach too.
+            'table' => '<div class="site-table-scroll" role="group" aria-label="'.e(__('Table')).'" tabindex="0"><table>'.$this->children($node).'</table></div>',
             'hardBreak' => '<br>',
             'horizontalRule' => '<hr>',
             'tableHeader', 'tableCell' => $this->tableCell($node, $attrs, $type === 'tableHeader' ? 'th' : 'td'),
@@ -199,7 +200,7 @@ final class RichTextRenderer
         $highlighted = $this->highlight($code, $language);
         $class = $language === null ? '' : ' class="'.($highlighted === null ? '' : 'hljs ').'language-'.e($language).'"';
 
-        return "<pre><code{$class}>".($highlighted ?? e($code)).'</code></pre>';
+        return "<pre tabindex=\"0\"><code{$class}>".($highlighted ?? e($code)).'</code></pre>';
     }
 
     /**

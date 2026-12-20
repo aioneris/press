@@ -37,7 +37,7 @@ export default function CalloutBlock({ block, nested }: BlockProps<'callout'>) {
 
     return (
         <BlockShell settings={block.settings} nested={nested} defaultWidth="narrow" defaultPadding="none">
-            <aside className={cn('site-callout rounded-site my-6 border px-5 py-4 text-left', kind.box)} data-kind={variant}>
+            <div role="note" className={cn('site-callout rounded-site my-6 border px-5 py-4 text-left', kind.box)} data-kind={variant}>
                 <p className={cn('mb-1.5 flex items-center gap-2 text-xs font-bold tracking-wider uppercase', kind.title)}>
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
                     {title || kind.label}
@@ -46,7 +46,7 @@ export default function CalloutBlock({ block, nested }: BlockProps<'callout'>) {
                     className="prose site-prose prose-sm md:prose-base max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
                     dangerouslySetInnerHTML={{ __html: html }}
                 />
-            </aside>
+            </div>
         </BlockShell>
     );
 }

@@ -3,6 +3,8 @@
 namespace App\Services\Website;
 
 use App\Models\Setting;
+use App\Services\Updates\UpdateManager;
+use App\Support\SafeUrl;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -19,6 +21,26 @@ class SiteInfo
     public function description(): string
     {
         return (string) (Setting::getValue('site.description') ?: '');
+    }
+
+    public const SOURCE_URL = 'site.source_url';
+
+    /**
+     * Where visitors get the source code this website runs on, as the AGPL
+     * asks of a changed version. The official code unless Site Settings
+     * names another address. Kept out of the design, which a new website
+     * type replaces.
+     */
+    public function sourceUrl(): string
+    {
+        $saved = Setting::getValue(self::SOURCE_URL);
+
+        return is_string($saved) && SafeUrl::isSafe($saved, allowRelative: false) ? $saved : self::officialSourceUrl();
+    }
+
+    public static function officialSourceUrl(): string
+    {
+        return 'https://github.com/'.UpdateManager::OFFICIAL_REPOSITORY;
     }
 
     public const LOGO = 'site.logo';

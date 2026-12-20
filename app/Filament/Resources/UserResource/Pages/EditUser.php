@@ -46,6 +46,8 @@ class EditUser extends EditRecord
     {
         $actions = [
             Actions\DeleteAction::make()
+                ->modalDescription(UserResource::PLANS_END)
+                ->using(fn (User $record) => UserResource::deleteAccount($record))
                 ->icon('heroicon-o-trash')
                 ->color('success')
                 ->label('')
@@ -67,6 +69,8 @@ class EditUser extends EditRecord
                     fn (User $record) => auth()->user()?->can('restore', $record) && $record->trashed()
                 ),
             Actions\ForceDeleteAction::make()
+                ->modalDescription('This action cannot be undone. '.UserResource::PLANS_END)
+                ->using(fn (User $record) => UserResource::deleteAccount($record, forGood: true))
                 ->icon('heroicon-o-trash')
                 ->label('')->color('danger')
                 ->authorize(

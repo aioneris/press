@@ -522,6 +522,7 @@ class Design extends Page implements HasForms
                 ->schema([
                     Toggle::make('footer.show_logo')->label('Show the logo'),
                     Toggle::make('footer.show_powered_by')->label('Show "Powered by Press by C"'),
+                    Toggle::make('footer.show_source_link')->label('Show a "Source code" link')->helperText('Keep this on if you changed the code of Press by C: its license asks you to offer visitors your version. Set the address in Site Settings › Site › Miscellaneous.')->columnSpanFull(),
                     Textarea::make('footer.description')->label('Description')->helperText('Leave empty to use the site description.')->rows(2)->maxLength(500)->columnSpanFull(),
                     TextInput::make('footer.copyright')->label('Copyright')->helperText('{year} and {site} are filled in for you.')->maxLength(200),
                     Select::make('footer.legal_menu')->label('Legal links menu')->options(fn () => $this->menuOptions())->placeholder('No menu'),

@@ -148,10 +148,11 @@ class AuthenticatedSessionController extends Controller
         }
 
         if (TwoFactorChallenge::required($socialUser)) {
-            return TwoFactorChallenge::start($socialUser, remember: true);
+            return TwoFactorChallenge::start($socialUser, remember: false);
         }
 
-        Auth::login($socialUser, true);
+        // Nobody asked for a cookie that outlives the visit, and signing in again takes one click.
+        Auth::login($socialUser);
         request()->session()->regenerate();
 
         return redirect()->intended(route('dashboard', absolute: false));

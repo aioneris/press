@@ -12,7 +12,7 @@ import { FOCUS_RING } from '../links';
  */
 
 const INPUT = cn(
-    'border-site-border bg-site-background text-site-text placeholder:text-site-text-muted rounded-site block h-12 w-full min-w-0 border px-3 text-base',
+    'border-site-field bg-site-background text-site-text placeholder:text-site-text-muted rounded-site block h-12 w-full min-w-0 border px-3 text-base',
     FOCUS_RING,
 );
 const LABEL = 'mb-1.5 block text-sm font-semibold';

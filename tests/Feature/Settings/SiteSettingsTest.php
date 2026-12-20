@@ -5,6 +5,7 @@ namespace Tests\Feature\Settings;
 use App\Filament\Pages\SiteSettings;
 use App\Models\Setting;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
@@ -96,5 +97,29 @@ class SiteSettingsTest extends TestCase
         Livewire::test(SiteSettings::class)
             ->call('submit')
             ->assertHasNoErrors(['data.site.logo']);
+    }
+
+    #[Test]
+    public function saving_says_what_is_wrong_when_a_field_on_another_tab_is_invalid()
+    {
+        foreach (['site.name' => 'Acme', 'site.url' => 'https://acme.test', 'site.description' => 'Plants', 'site.timezone' => 'UTC', 'site.language' => 'en'] as $key => $value) {
+            Setting::create(['key' => $key, 'value' => $value, 'type' => 'string', 'group' => 'site']);
+        }
+
+        $page = Livewire::test(SiteSettings::class)
+            ->set('data.site.name', 'Renamed')
+            ->callAction(TestAction::make('save')->schemaComponent())
+            ->assertHasErrors('data.site.url')
+            ->assertNotified(__('message.settings_not_saved'))
+            ->assertActionNotMounted();
+
+        $this->assertSame('Acme', Setting::getValue('site.name'));
+
+        $page->set('data.site.url', 'acme.test')
+            ->callAction(TestAction::make('save')->schemaComponent())
+            ->assertHasNoErrors()
+            ->assertNotified(__('message.settings_saved'));
+
+        $this->assertSame('Renamed', Setting::getValue('site.name'));
     }
 }

@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\VersionedModel;
+use App\Services\Operations\HealthChecks;
 use App\Services\Portability\ImportException;
 use App\Services\Portability\SiteImporter;
 use App\Support\Features;
@@ -28,6 +29,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\GridDirection;
 use Filament\Support\Enums\Width;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -210,15 +212,16 @@ class ImportExport extends Page implements HasForms
      */
     public static function start(bool $withMedia, ?array $only = null): void
     {
-        abort_unless(self::canAccess(), 403);
+        $user = Auth::user();
+        abort_unless(self::canAccess() && $user instanceof User, 403);
 
-        ExportWebsite::dispatch((int) Auth::id(), $withMedia, $only);
+        ExportWebsite::begin($user, $withMedia, $only);
         $ready = config('queue.default') === 'sync';
 
         Notification::make()
             ->success()
             ->title($ready ? 'Export ready' : 'Export started')
-            ->body($ready ? 'Download it under System › Import and export.' : 'It appears under System › Import and export when it is ready. Refresh that page to check.')
+            ->body($ready ? 'Download it under System › Import and export.' : 'It appears under System › Import and export when it is ready.')
             ->actions([Action::make('open')->label('Open Import and export')->url(self::getUrl())])
             ->send();
     }
@@ -273,6 +276,50 @@ class ImportExport extends Page implements HasForms
             ->sortByDesc('created')
             ->values()
             ->all();
+    }
+
+    /**
+     * @return list<array{ticket: string, state: string, whole: bool, by: string, at: int}>
+     */
+    public function unfinished(): array
+    {
+        return ExportWebsite::unfinished();
+    }
+
+    /**
+     * Why exports do not get made, or null when all seems well.
+     */
+    public function exportProblem(): ?string
+    {
+        if (config('queue.default') === 'sync') {
+            return null;
+        }
+
+        $problems = app(HealthChecks::class)->backgroundProblems();
+
+        if ($problems !== []) {
+            return implode(' ', $problems);
+        }
+
+        $unfinished = collect($this->unfinished());
+        $waiting = $unfinished->firstWhere('state', ExportWebsite::WAITING);
+
+        // Seen here before the checks notice. One that is being made holds up the others, and that is fine.
+        return $waiting !== null && $waiting['at'] < now()->subMinutes(3)->getTimestamp() && $unfinished->where('state', ExportWebsite::RUNNING)->isEmpty()
+            ? 'An export was asked for '.Carbon::createFromTimestamp($waiting['at'])->diffForHumans().' and has not started. Make sure a queue worker is running (php artisan queue:work).'
+            : null;
+    }
+
+    public function forgetExport(string $ticket): void
+    {
+        abort_unless(self::canAccess(), 403);
+        $found = collect($this->unfinished())->firstWhere('ticket', $ticket);
+
+        // Gone already, or it has just started: the list shows what is true now.
+        if ($found !== null && $found['state'] !== ExportWebsite::RUNNING) {
+            ExportWebsite::forget($ticket);
+            Notification::make()->success()->title($found['state'] === ExportWebsite::WAITING ? 'Export cancelled' : 'Removed from the list')->send();
+        }
     }
 
     public function deleteExport(string $name): void

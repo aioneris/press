@@ -3,9 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Actions\Settings\UpdateSettings;
+use App\Filament\Concerns\HasSecretInputs;
 use App\Livewire\Admin\UpdatesPanel;
 use App\Models\Page as WebsitePage;
 use App\Models\Setting;
+use App\Monitoring\Zinalog\Delivery;
+use App\Monitoring\Zinalog\Zinalog;
+use App\Monitoring\Zinalog\ZinalogSettings;
 use App\Services\Analytics\AnalyticsIntegrations;
 use App\Services\Audit\AuditLogger;
 use App\Services\Mail\MailDeliveryTest;
@@ -13,6 +17,7 @@ use App\Services\Media\MediaStorage;
 use App\Services\Newsletter\NewsletterSubscriptions;
 use App\Services\Updates\UpdateManager;
 use App\Services\Website\Homepage;
+use App\Services\Website\SiteInfo;
 use App\Support\Features;
 use App\Support\SiteLanguages;
 use DateTimeZone;
@@ -27,6 +32,7 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire as EmbeddedLivewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -38,6 +44,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\WithFileUploads;
 
 /**
@@ -45,7 +52,7 @@ use Livewire\WithFileUploads;
  */
 class SiteSettings extends Page implements HasForms
 {
-    use InteractsWithForms, WithFileUploads;
+    use HasSecretInputs, InteractsWithForms, WithFileUploads;
 
     /**
      * Form data state.
@@ -59,6 +66,8 @@ class SiteSettings extends Page implements HasForms
     protected static ?string $slug = 'settings';
 
     protected static ?int $navigationSort = 9999;
+
+    private const SOURCE_URL_RULES = ['nullable', 'string', 'max:2048', 'url:https,http'];
 
     /**
      * Write-only: the page says whether one is saved, and never sends it to
@@ -76,6 +85,7 @@ class SiteSettings extends Page implements HasForms
         'payments.stripe.webhook_secret',
         'payments.paystack.secret_key',
         'storage.secret',
+        ZinalogSettings::API_KEY,
     ];
 
     /** this flag drives your button-disabled checks */
@@ -164,9 +174,9 @@ class SiteSettings extends Page implements HasForms
             Arr::set($payload, AnalyticsIntegrations::PROVIDER, 'none');
         }
 
-        // Storage and payment settings added after the site was installed
-        // start from their defaults (provider, billing currency).
-        foreach (['storageSettings', 'paymentGateways'] as $group) {
+        // Storage, payment and logging settings added after the site was installed
+        // start from their defaults (provider, billing currency, level).
+        foreach (['storageSettings', 'paymentGateways', 'loggingSettings'] as $group) {
             foreach ((array) config("site-defaults.{$group}", []) as $key => $default) {
                 if (! Arr::has($payload, $key) && is_array($default) && array_key_exists('value', $default)) {
                     Arr::set($payload, $key, $default['value']);
@@ -293,6 +303,29 @@ class SiteSettings extends Page implements HasForms
                                         ->options(SiteLanguages::OPTIONS)
                                         ->searchable()
                                         ->required(),
+                                    TextInput::make(SiteInfo::SOURCE_URL)
+                                        ->label(__('message.source_url'))
+                                        ->helperText(__('message.source_url_helper'))
+                                        ->placeholder(SiteInfo::officialSourceUrl())
+                                        ->rules(self::SOURCE_URL_RULES)
+                                        ->columnSpanFull(),
+                                ]),
+                            Section::make('Maintenance')
+                                ->icon('heroicon-o-wrench-screwdriver')
+                                ->description('Pause the site for visitors while you work on it.')
+                                ->collapsible()
+                                ->collapsed()
+                                ->columns(1)
+                                ->schema([
+                                    Toggle::make('features.maintenance_mode')
+                                        ->label(__('message.maintenance_mode'))
+                                        ->helperText('Visitors see the maintenance page. Sign-in, the admin panel and staff with bypass access still work.')
+                                        ->live(),
+                                    Textarea::make(Features::MAINTENANCE_MESSAGE)
+                                        ->label('Message at the top of every page')
+                                        ->rows(2)
+                                        ->maxLength(300)
+                                        ->placeholder('We are doing some maintenance. The site will be back shortly.'),
                                 ]),
                         ])->icon('heroicon-o-clipboard-document-check'),
                     Tab::make('Website')->label(__('message.website_tab'))
@@ -435,85 +468,13 @@ class SiteSettings extends Page implements HasForms
                                         ->maxLength(200),
                                 ]),
                         ])->icon('heroicon-o-globe-alt'),
-                    Tab::make('Social Login')->label(__('message.social_login_tab'))
+                    Tab::make('Logins')->label(__('message.logins_tab'))
                         ->schema([
-                            self::moduleToggle('features.social_login')
-                                ->label(__('message.enable_social_login'))
-                                ->helperText(__('message.social_login_helper')),
-                            Section::make('Github')
-                                ->icon('heroicon-o-code-bracket')
-                                ->heading(__('message.github_section'))
-                                ->collapsible()
-                                ->collapsed()
-                                ->columns(3)
-                                ->schema([
-                                    TextInput::make('social.github.client_id')
-                                        ->label(__('message.client_id')),
-                                    self::secretInput('social.github.client_secret')
-                                        ->label('Client Secret'),
-                                    TextInput::make('social.github.redirect_uri')
-                                        ->label(__('message.redirect_uri')),
-                                ]),
-                            Section::make('Google')
-                                ->icon('heroicon-o-magnifying-glass')
-                                ->collapsible()
-                                ->collapsed()
-                                ->columns(3)
-                                ->schema([
-                                    TextInput::make('social.google.client_id')
-                                        ->label(__('message.client_id')),
-                                    self::secretInput('social.google.client_secret')
-                                        ->label('Client Secret'),
-                                    TextInput::make('social.google.redirect_uri')
-                                        ->label(__('message.redirect_uri')),
-                                ]),
-                        ])->icon('heroicon-o-lock-closed')->visible(fn () => self::canManageCredentials()),
-                    Tab::make('Features')
-                        ->label(__('message.features_tab'))
-                        ->schema([
-                            Section::make('Email Options')
-                                ->icon('heroicon-o-envelope-open')
-                                ->collapsible()
-                                ->collapsed()
-                                ->columns(1)
-                                ->schema([
-                                    Toggle::make(Features::EMAIL_VERIFICATION)
-                                        ->label(__('message.enable_email_verification'))
-                                        // Locked until a test email has arrived, so broken email cannot lock people out.
-                                        ->disabled(fn () => ! app(MailDeliveryTest::class)->passed())
-                                        ->hint(fn () => app(MailDeliveryTest::class)->passed() ? null : 'Needs a tested email client')
-                                        ->hintIcon(fn () => app(MailDeliveryTest::class)->passed() ? null : 'heroicon-o-lock-closed')
-                                        ->helperText(fn () => match (true) {
-                                            app(MailDeliveryTest::class)->passed() => 'New accounts must click a link in an email before they can use the site.',
-                                            app(MailDeliveryTest::class)->outdated() => 'Paused: the email settings changed since the last test. Send a new test email under Email Clients to turn this back on.',
-                                            default => 'Available once email is set up and tested: choose a provider under Email Clients, save, then send a test email and enter its code.',
-                                        }),
-                                    Toggle::make('features.email_sending')
-                                        ->label(__('message.email_sending')),
-                                ]),
-                            Section::make('Maintenance')
-                                ->icon('heroicon-o-wrench-screwdriver')
-                                ->description('Pause the site for visitors while you work on it.')
-                                ->collapsible()
-                                ->collapsed()
-                                ->columns(1)
-                                ->schema([
-                                    Toggle::make('features.maintenance_mode')
-                                        ->label(__('message.maintenance_mode'))
-                                        ->helperText('Visitors see the maintenance page. Sign-in, the admin panel and staff with bypass access still work.')
-                                        ->live(),
-                                    Textarea::make(Features::MAINTENANCE_MESSAGE)
-                                        ->label('Message at the top of every page')
-                                        ->rows(2)
-                                        ->maxLength(300)
-                                        ->placeholder('We are doing some maintenance. The site will be back shortly.'),
-                                ]),
                             Section::make('Sign-in and registration')
                                 ->icon('heroicon-o-key')
                                 ->description('Choose how people sign in and join. Everything here is on one page: /login (the old /register link opens its Create account tab).')
                                 ->collapsible()
-                                ->collapsed()
-                                ->columns(1)
+                                ->columns(2)
                                 ->schema([
                                     self::moduleToggle('features.member_accounts')
                                         ->label(__('message.enable_member_accounts'))
@@ -531,7 +492,10 @@ class SiteSettings extends Page implements HasForms
                                             ? 'A 6-digit code and a one-click link, for signing in and for new accounts.'
                                             : 'Not available yet: email cannot be sent. Choose an email provider under Email Clients and turn on email sending.')
                                         ->live(),
-                                    Text::make('Social sign-in (Google, GitHub) is set up on the Social Login tab.'),
+                                    self::moduleToggle('features.social_login')
+                                        ->label(__('message.enable_social_login'))
+                                        ->helperText(__('message.social_login_helper'))
+                                        ->visible(fn () => self::canManageCredentials()),
                                     Toggle::make('features.enable_two_factor_auth')
                                         ->label(__('message.enable_two_factor_auth')),
                                     self::moduleToggle('features.enable_registration')
@@ -543,11 +507,42 @@ class SiteSettings extends Page implements HasForms
                                         ->helperText('New accounts cannot sign in until you approve them under Users (filter: Waiting list). They get an email when approved.')
                                         ->visible(fn (Get $get) => (bool) $get('features.enable_registration')),
                                 ]),
-                            Section::make(__('message.modules_section'))
-                                ->icon('heroicon-o-squares-2x2')
+                            // Whoever sets these keys can sign in as anyone.
+                            Section::make('Github')
+                                ->icon('heroicon-o-code-bracket')
+                                ->heading(__('message.github_section'))
                                 ->collapsible()
                                 ->collapsed()
-                                ->columns(2)
+                                ->columns(3)
+                                ->schema([
+                                    TextInput::make('social.github.client_id')
+                                        ->label(__('message.client_id')),
+                                    self::secretInput('social.github.client_secret')
+                                        ->label('Client Secret'),
+                                    TextInput::make('social.github.redirect_uri')
+                                        ->label(__('message.redirect_uri')),
+                                ])
+                                ->visible(fn () => self::canManageCredentials()),
+                            Section::make('Google')
+                                ->icon('heroicon-o-magnifying-glass')
+                                ->collapsible()
+                                ->collapsed()
+                                ->columns(3)
+                                ->schema([
+                                    TextInput::make('social.google.client_id')
+                                        ->label(__('message.client_id')),
+                                    self::secretInput('social.google.client_secret')
+                                        ->label('Client Secret'),
+                                    TextInput::make('social.google.redirect_uri')
+                                        ->label(__('message.redirect_uri')),
+                                ])
+                                ->visible(fn () => self::canManageCredentials()),
+                        ])->icon('heroicon-o-lock-closed'),
+                    Tab::make('Features')
+                        ->label(__('message.features_tab'))
+                        ->schema([
+                            Grid::make(['default' => 1, 'md' => 2])
+                                ->extraAttributes(['class' => 'cp-switches'])
                                 ->schema([
                                     self::moduleToggle('features.billing')
                                         ->label(__('message.enable_billing'))
@@ -580,11 +575,27 @@ class SiteSettings extends Page implements HasForms
                                         ->label(__('message.enable_analytics'))
                                         ->helperText(__('message.analytics_helper')),
                                 ]),
-
                         ])->icon('heroicon-o-battery-50'),
                     Tab::make('Email Clients')
                         ->label(__('message.email_clients_tab'))
                         ->schema([
+                            Grid::make(['default' => 1, 'md' => 2])
+                                ->extraAttributes(['class' => 'cp-switches'])
+                                ->schema([
+                                    Toggle::make('features.email_sending')
+                                        ->label(__('message.email_sending'))
+                                        ->helperText('Off: the server’s own mail settings are used.'),
+                                    Toggle::make(Features::EMAIL_VERIFICATION)
+                                        ->label(__('message.enable_email_verification'))
+                                        // Locked until a test email has arrived, so broken email cannot lock people out.
+                                        ->disabled(fn () => ! app(MailDeliveryTest::class)->passed())
+                                        ->hintIcon(fn () => app(MailDeliveryTest::class)->passed() ? null : 'heroicon-o-lock-closed')
+                                        ->helperText(fn () => match (true) {
+                                            app(MailDeliveryTest::class)->passed() => 'New accounts confirm their email address first.',
+                                            app(MailDeliveryTest::class)->outdated() => 'Paused: the email settings changed. Send a new test email.',
+                                            default => 'Send a test email below to unlock this.',
+                                        }),
+                                ]),
                             Select::make('email.client_name')
                                 ->label(__('message.email_client_name'))
                                 ->options([
@@ -818,6 +829,52 @@ class SiteSettings extends Page implements HasForms
                                     ])->columnSpanFull(),
                                 ]),
                         ])->icon('heroicon-o-cloud')->visible(fn () => self::canManageCredentials()),
+                    Tab::make('Logging')->label(__('message.logging_tab'))
+                        ->schema([
+                            Section::make('Zinalog')
+                                ->icon('heroicon-o-bug-ant')
+                                ->description(__('message.zinalog_helper'))
+                                ->columns(2)
+                                ->schema([
+                                    Toggle::make(ZinalogSettings::ENABLED)
+                                        ->label(__('message.zinalog_enabled'))
+                                        ->helperText(__('message.zinalog_enabled_helper'))
+                                        ->live()
+                                        ->columnSpanFull(),
+                                    TextInput::make(ZinalogSettings::URL)
+                                        ->label(__('message.zinalog_url'))
+                                        ->helperText(__('message.zinalog_url_helper'))
+                                        ->placeholder('https://zinalog.example.com')
+                                        ->rule('url:http,https')
+                                        ->maxLength(255)
+                                        ->required(fn (Get $get) => (bool) $get(ZinalogSettings::ENABLED)),
+                                    self::secretInput(ZinalogSettings::API_KEY)
+                                        ->label(__('message.zinalog_api_key'))
+                                        ->helperText(__('message.zinalog_api_key_helper'))
+                                        ->maxLength(255)
+                                        ->required(fn (Get $get) => (bool) $get(ZinalogSettings::ENABLED) && ! self::isSaved(ZinalogSettings::API_KEY)),
+                                    TextInput::make(ZinalogSettings::SERVICE)
+                                        ->label(__('message.zinalog_service'))
+                                        ->helperText(__('message.zinalog_service_helper'))
+                                        ->placeholder(fn () => ZinalogSettings::service(''))
+                                        ->maxLength(100),
+                                    Select::make(ZinalogSettings::LEVEL)
+                                        ->label(__('message.zinalog_level'))
+                                        ->options([
+                                            'error' => __('message.zinalog_level_error'),
+                                            'warning' => __('message.zinalog_level_warning'),
+                                            'info' => __('message.zinalog_level_info'),
+                                        ])
+                                        ->selectablePlaceholder(false),
+                                    Actions::make([
+                                        FormAction::make('testZinalog')
+                                            ->label(__('message.zinalog_test'))
+                                            ->icon('heroicon-m-signal')
+                                            ->color('gray')
+                                            ->action(fn () => $this->testZinalog()),
+                                    ])->columnSpanFull(),
+                                ]),
+                        ])->icon('heroicon-o-bug-ant')->visible(fn () => self::canManageCredentials()),
                     Tab::make('Updates')
                         ->icon('heroicon-o-arrow-up-circle')
                         ->badge(fn () => app(UpdateManager::class)->updateWaiting() ? 'New' : null)
@@ -835,8 +892,13 @@ class SiteSettings extends Page implements HasForms
                     ->icon('heroicon-m-check-circle')
                     ->requiresConfirmation()
                     ->action(function () {
+                        try {
+                            $this->submit();
+                        } catch (ValidationException $e) {
+                            $this->showProblems($e);
 
-                        $this->submit();
+                            throw $e;
+                        }
                     }),
             ])
                 // Hidden on the Updates tab, which saves its own settings (theme.css).
@@ -846,27 +908,12 @@ class SiteSettings extends Page implements HasForms
     }
 
     /**
-     * Whether a setting sits on a tab this user may not open.
+     * Whether a setting is one only super admins may see and change.
      */
     private function belongsToCredentials(string $key): bool
     {
         return ! static::canManageCredentials()
-            && (Str::startsWith($key, ['social.', 'email.', 'payments.', 'storage.']) || $key === Features::SOCIAL_LOGIN);
-    }
-
-    private static function isSaved(string $key): bool
-    {
-        return filled(Setting::getValue($key));
-    }
-
-    private static function secretInput(string $key, ?string $example = null): TextInput
-    {
-        return TextInput::make($key)
-            ->password()
-            ->revealable()
-            // Browsers must not fill in the admin's own password.
-            ->autocomplete('new-password')
-            ->placeholder(fn () => self::isSaved($key) ? 'Saved. Type to replace.' : $example);
+            && (Str::startsWith($key, ['social.', 'email.', 'payments.', 'storage.', 'logging.']) || in_array($key, [Features::SOCIAL_LOGIN, Features::EMAIL_VERIFICATION, 'features.email_sending'], true));
     }
 
     /**
@@ -923,6 +970,54 @@ class SiteSettings extends Page implements HasForms
     }
 
     /**
+     * Send a test error with the Zinalog details as currently entered (saved or not).
+     */
+    public function testZinalog(): void
+    {
+        abort_unless(static::canManageCredentials(), 403);
+
+        $url = (string) Arr::get($this->data, ZinalogSettings::URL);
+        $apiKey = (string) Arr::get($this->data, ZinalogSettings::API_KEY);
+
+        // The saved key is only sent to the server it was saved for.
+        if ($apiKey === '' && trim($url) === trim((string) Setting::getValue(ZinalogSettings::URL))) {
+            $apiKey = (string) Setting::getValue(ZinalogSettings::API_KEY);
+        }
+
+        if (blank($apiKey) || ! Str::isUrl(trim($url), ['http', 'https'])) {
+            Notification::make()->title(__('message.zinalog_test_incomplete'))->warning()->send();
+
+            return;
+        }
+
+        [$outcome, $status, $refused] = app(Zinalog::class)->test($url, $apiKey, (string) Arr::get($this->data, ZinalogSettings::SERVICE));
+
+        if ($outcome === Delivery::Logged) {
+            Notification::make()
+                ->title(__('message.zinalog_test_passed'))
+                ->body(__('message.zinalog_test_passed_helper'))
+                ->success()
+                ->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->title(__('message.zinalog_test_failed'))
+            ->body(match (true) {
+                $refused === 'unknown' => __('message.zinalog_test_address_unknown'),
+                $refused !== null => __('message.zinalog_test_address_refused', ['ip' => $refused]),
+                $status === 403 => __('message.zinalog_test_forbidden'),
+                $outcome === Delivery::Unauthorised => __('message.zinalog_test_unauthorised'),
+                $outcome === Delivery::RateLimited => __('message.zinalog_test_rate_limited'),
+                $outcome === Delivery::Unreachable => __('message.zinalog_test_unreachable'),
+                default => __('message.zinalog_test_rejected', ['status' => $status]),
+            })
+            ->danger()
+            ->send();
+    }
+
+    /**
      * Email a test code to the signed-in administrator with the saved mail settings.
      */
     public function sendTestEmail(): void
@@ -942,7 +1037,7 @@ class SiteSettings extends Page implements HasForms
         if (! Features::mailConfigured()) {
             Notification::make()
                 ->title('Email is not set up')
-                ->body('Choose an email provider, enter its details, turn on email sending (Features › Email Options) and save.')
+                ->body('Choose an email provider, enter its details, turn on email sending at the top of this tab and save.')
                 ->danger()
                 ->send();
 
@@ -986,7 +1081,7 @@ class SiteSettings extends Page implements HasForms
 
         Notification::make()
             ->title('Email works')
-            ->body('Email verification can now be turned on under Features › Email Options.')
+            ->body('Email verification can now be turned on at the top of this tab.')
             ->success()
             ->send();
     }
@@ -1013,6 +1108,25 @@ class SiteSettings extends Page implements HasForms
         }
 
         return false;
+    }
+
+    /**
+     * A field on any tab can stop the whole form from saving. Close the
+     * confirmation, which would hide the form, and say what to correct; the
+     * page then opens the tab and section of the first one.
+     */
+    private function showProblems(ValidationException $e): void
+    {
+        $this->unmountAction();
+
+        $problems = collect($e->errors())->flatten()->unique()->values();
+
+        Notification::make()
+            ->title(__('message.settings_not_saved'))
+            ->body(e($problems->take(5)->implode(' ')))
+            ->danger()
+            ->persistent()
+            ->send();
     }
 
     /**
@@ -1073,6 +1187,7 @@ class SiteSettings extends Page implements HasForms
             'data.site.description' => ['required', 'max:255'],
             'data.site.timezone' => ['required'],
             'data.site.language' => ['required', Rule::in(SiteLanguages::codes())],
+            'data.site.source_url' => self::SOURCE_URL_RULES,
             'data.site.logo' => ['nullable', 'image'],
             'data.site.logo_dark' => ['nullable', 'image'],
         ];

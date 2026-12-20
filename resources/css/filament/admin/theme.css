@@ -628,22 +628,23 @@
 }
 
 /*
-  Switches in settings are tiles: the switch and its label on top, the help
+  Switches in settings (in a section, or in .cp-switches) are tiles: the switch and its label on top, the help
   text below, tinted in the row's colour while switched on.
 */
-.fi-sc-tabs-tab .fi-section-content .fi-sc-component:has(> .fi-fo-field .fi-fo-toggle) {
+.fi-sc-tabs-tab :is(.fi-section-content, .cp-switches) .fi-sc-component:has(> .fi-fo-field .fi-fo-toggle) {
     @apply h-full;
 }
 
-.fi-sc-tabs-tab .fi-section-content .fi-fo-field:has(.fi-fo-toggle) {
+.fi-sc-tabs-tab :is(.fi-section-content, .cp-switches) .fi-fo-field:has(.fi-fo-toggle) {
     @apply h-full content-start gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors dark:border-white/10 dark:bg-white/[0.02];
 
     & .fi-fo-field-label-content {
         @apply font-semibold text-slate-800 dark:text-slate-100;
     }
 
+    /* Help text wraps in a tile: a tile in a narrow column has no room for one long line. */
     & .fi-fo-field-content-col .fi-sc-text {
-        @apply text-xs leading-5 text-slate-500 sm:ps-14 dark:text-slate-400;
+        @apply overflow-visible text-xs leading-5 whitespace-normal text-slate-500 sm:ps-14 dark:text-slate-400;
     }
 
     &:has(.fi-fo-toggle.fi-toggle-on) {
@@ -654,6 +655,11 @@
 
 .fi-sc-tabs-tab .fi-section-content > .fi-sc.fi-sc-has-gap:has(> .fi-grid-col > .fi-sc-component > .fi-fo-field .fi-fo-toggle) {
     @apply gap-3;
+}
+
+/* Switches placed straight in a tab: the same tiles, with the spacing of a row. */
+.fi-sc-tabs-tab .cp-switches {
+    @apply gap-3 py-4;
 }
 
 /* Fields placed straight in a tab (not in a section) get the same row spacing. */
@@ -978,6 +984,10 @@
 .cp-transfer-list li {
     @apply flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-sm;
 }
+.cp-transfer-unfinished:not(:last-child),
+.cp-transfer-problem {
+    @apply mb-3;
+}
 .cp-transfer-icon {
     @apply text-primary-600 dark:text-primary-400 size-5;
 }
@@ -989,13 +999,49 @@
 }
 .cp-transfer-form {
     @apply space-y-4;
+
+    & > .fi-sc {
+        @apply gap-4;
+    }
+
+    & .fi-fo-field {
+        @apply gap-y-1.5;
+    }
 }
 .cp-transfer-actions {
-    @apply flex flex-wrap gap-2;
+    @apply flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-white/5;
+}
+.cp-transfer-hint {
+    @apply text-xs text-slate-500 max-sm:w-full sm:ms-2 dark:text-slate-400;
+}
+
+/* Options shown as cards: the whole card is the target, and the chosen one stands out. */
+.cp-choice-cards {
+    @apply gap-2!;
+
+    & > .fi-fo-radio-label {
+        @apply h-full cursor-pointer self-stretch rounded-lg border border-slate-200 px-3 py-2 transition-colors hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20;
+
+        & .fi-fo-radio-label-description {
+            @apply text-xs leading-5;
+        }
+
+        &:has(:checked) {
+            @apply border-primary-500 bg-primary-50/60 dark:border-primary-400 dark:bg-primary-500/10;
+        }
+    }
+}
+.cp-transfer-switches > .fi-sc {
+    @apply flex flex-wrap gap-x-6 gap-y-2;
+
+    & .fi-fo-field-label-col,
+    & .fi-fo-field-label-ctn {
+        @apply justify-start gap-x-2;
+    }
 }
 
 .cp-report {
-    @apply mt-4 space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-slate-700 dark:border-emerald-500/20 dark:bg-emerald-500/5 dark:text-slate-300;
+    @apply space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-slate-700 dark:border-emerald-500/20 dark:bg-emerald-500/5 dark:text-slate-300;
 }
 .cp-report[data-state='failed'] {
     @apply border-red-200 bg-red-50/60 dark:border-red-500/20 dark:bg-red-500/5;
@@ -1078,4 +1124,84 @@
 
 .fi-page.fi-page-has-sub-navigation-start .fi-page-main {
     gap: 1.5rem;
+}
+
+/* Update review */
+.fi-modal-window.cp-update-dialog {
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+
+    & .fi-modal-header {
+        @apply py-3;
+    }
+
+    & .fi-modal-description {
+        @apply mt-1;
+    }
+
+    & .fi-modal-content {
+        @apply min-w-0 gap-3 py-3;
+    }
+
+    & .fi-modal-footer {
+        @apply mt-0 py-3;
+    }
+
+    & .fi-sc.fi-sc-has-gap {
+        @apply gap-y-3;
+    }
+
+    & .fi-fo-field,
+    & .fi-fo-field-content-col {
+        @apply gap-y-1;
+    }
+
+    & .fi-fo-checkbox-list-actions {
+        @apply mb-1;
+    }
+
+    & .fi-fo-checkbox-list-search-input-wrp {
+        @apply mb-2;
+    }
+
+    & .fi-fo-checkbox-list .cp-update-files {
+        @apply min-w-0 gap-0 overflow-auto rounded-xl border border-slate-200 dark:border-white/10;
+        max-height: min(14rem, 28dvh);
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-slate-400) transparent;
+
+        /* Local masks reveal an edge shadow only where more content is available. */
+        --surface: var(--color-white);
+        background:
+            linear-gradient(to right, var(--surface) 45%, transparent) left / 32px 100% no-repeat local,
+            linear-gradient(to left, var(--surface) 45%, transparent) right / 32px 100% no-repeat local,
+            linear-gradient(to right, #64748b55, transparent) left / 12px 100% no-repeat scroll,
+            linear-gradient(to left, #64748b55, transparent) right / 12px 100% no-repeat scroll;
+
+        & .fi-fo-checkbox-list-option-ctn + .fi-fo-checkbox-list-option-ctn {
+            @apply border-t border-slate-100 dark:border-white/10;
+        }
+
+        & .fi-fo-checkbox-list-option {
+            @apply cursor-pointer px-3 py-1.5 hover:bg-slate-500/5;
+        }
+
+        & .fi-fo-checkbox-list-option-text {
+            @apply min-w-0 gap-0;
+        }
+
+        & .fi-fo-checkbox-list-option-label {
+            @apply font-mono text-xs leading-5;
+            overflow-wrap: anywhere;
+        }
+
+        & .fi-fo-checkbox-list-option-description {
+            @apply text-xs leading-4;
+        }
+    }
+}
+
+.dark .cp-update-dialog .fi-fo-checkbox-list .cp-update-files {
+    --surface: var(--color-gray-900);
 }

@@ -42,3 +42,11 @@ Open `http://localhost` for the site or `http://localhost/admin` to start the se
 ## Contributing
 
 See the [contribution guide](CONTRIBUTING.md) to report bugs, run tests, or open a pull request.
+
+## License
+
+Press by C, including [Press AI](packages/press-ai/README.md), is licensed under the [GNU Affero General Public License v3.0 only](LICENSE.md) (`AGPL-3.0-only`).
+
+You can use, change and share it, also commercially. If you share it, keep it under the same license and include the source code. If you change it and let people use your version over a network, such as on a public website, you must offer them the source code of that version. The "Source code" link in the website's footer does that: point it to your version under **Site Settings › Site › Miscellaneous**. See section 13 of the license.
+
+Releases up to and including `v2.0.0-beta.2` were published under the MIT License and stay available under it. Third-party code keeps its own license.

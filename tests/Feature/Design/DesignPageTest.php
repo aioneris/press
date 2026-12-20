@@ -107,7 +107,7 @@ test('the custom design permission is listed in the roles screen', function () {
     $role = Role::findByName('editor', 'web');
 
     $this->actingAs(cmsUser('admin'))
-        ->get('/admin/shield/roles/'.$role->getKey().'/edit')
+        ->get('/admin/users/roles/'.$role->getKey().'/edit')
         ->assertOk()
         ->assertSee('Manage the website design');
 });

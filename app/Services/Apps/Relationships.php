@@ -189,13 +189,31 @@ class Relationships
     }
 
     /**
+     * Whether somebody has a record already that links to one of these
+     * through a field that allows each person one.
+     *
+     * @param  array<string, mixed>  $field
+     * @param  array<array-key, int>  $targets
+     */
+    public function taken(int $ownerId, ContentCollection $collection, array $field, array $targets, ?int $except = null): bool
+    {
+        return $field['once'] && $targets !== [] && CollectionLink::query()
+            ->where('source_type', AppRecord::TYPE)->where('collection_id', $collection->getKey())->where('field_key', $field['key'])->whereIn('target_id', $targets)
+            ->whereIn('source_id', AppRecord::query()->where('collection_id', $collection->getKey())->where('user_id', $ownerId)->when($except !== null, fn ($query) => $query->whereKeyNot($except))->select('id'))
+            ->exists();
+    }
+
+    /**
      * Replace the stored links of one record or live entry.
      *
      * @param  array<string, mixed>  $values  Empty to remove them all.
      */
     public function write(string $sourceType, int $sourceId, ContentCollection $collection, array $values): void
     {
-        CollectionLink::query()->where('source_type', $sourceType)->where('source_id', $sourceId)->delete();
+        // By ID, and only when there are any: on MySQL a delete that finds nothing locks
+        // the end of the table, and two new records at once would then block each other.
+        $old = CollectionLink::query()->where('source_type', $sourceType)->where('source_id', $sourceId)->pluck('id');
+        $old->isEmpty() ?: CollectionLink::query()->whereKey($old)->delete();
         $rows = [];
 
         foreach ($collection->fields() as $field) {

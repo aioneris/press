@@ -89,7 +89,7 @@ class PaystackClient
         if (! $response->successful() || ! is_array($body) || ($body['status'] ?? false) !== true) {
             $message = is_array($body) && is_string($body['message'] ?? null) ? $body['message'] : 'HTTP '.$response->status();
 
-            throw new RuntimeException("Paystack request failed ({$path}): {$message}");
+            throw new RuntimeException("Paystack request failed ({$path}): {$message}", $response->status());
         }
 
         return is_array($body['data'] ?? null) ? $body['data'] : [];

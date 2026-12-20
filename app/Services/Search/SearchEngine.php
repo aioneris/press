@@ -13,7 +13,8 @@ interface SearchEngine
 {
     /**
      * @param  list<string>  $types  Content types to search ("page", "post").
+     * @param  list<int>|null  $only  IDs to search among. Null: all. For a single type.
      * @return LengthAwarePaginator<int, SearchResult>
      */
-    public function search(string $query, int $perPage, int $page, array $types): LengthAwarePaginator;
+    public function search(string $query, int $perPage, int $page, array $types, ?array $only = null): LengthAwarePaginator;
 }

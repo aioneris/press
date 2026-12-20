@@ -2,6 +2,8 @@
 
 namespace Aioneris\PressAi\LanguageModels;
 
+use Anthropic\Core\Exceptions\AuthenticationException;
+use OpenAI\Exceptions\ErrorException;
 use RuntimeException;
 use Throwable;
 
@@ -42,7 +44,12 @@ final class LanguageModelException extends RuntimeException
 
     public static function requestFailed(string $provider, Throwable $previous): self
     {
-        return new self(self::REQUEST_FAILED, $provider, "The {$provider} request failed: ".class_basename($previous).'.', $previous);
+        $keyRefused = $previous instanceof AuthenticationException
+            || ($previous instanceof ErrorException && $previous->getStatusCode() === 401);
+
+        return new self(self::REQUEST_FAILED, $provider, $keyRefused
+            ? "The {$provider} provider did not accept the key."
+            : "The {$provider} request failed: ".class_basename($previous).'.', $previous);
     }
 
     public static function refused(string $provider, ?string $detail = null): self

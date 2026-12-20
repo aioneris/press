@@ -79,6 +79,7 @@ final class DesignDocument
                 'copyright' => '© {year} {site}',
                 'legal_menu' => null,
                 'show_powered_by' => true,
+                'show_source_link' => true,
             ],
             // The menu shown beside pages that use the Documentation layout.
             'docs' => ['menu' => null],
@@ -297,6 +298,7 @@ final class DesignDocument
             'footer.copyright' => ['nullable', 'string', 'max:200'],
             'footer.legal_menu' => ['nullable', 'string'],
             'footer.show_powered_by' => ['boolean'],
+            'footer.show_source_link' => ['boolean'],
             'menus' => ['array', 'max:'.self::MAX_MENUS],
             'menus.*.id' => ['required', 'string', 'max:64'],
             'menus.*.name' => ['required', 'string', 'max:60'],
@@ -369,7 +371,7 @@ final class DesignDocument
         $header['secondary_cta'] = $only($header['secondary_cta'], $defaults['header']['secondary_cta']);
         $header = $bools($header, ['sticky', 'show_login', 'show_register', 'show_theme_toggle', 'show_search']);
 
-        $footer = $bools($only($data['footer'], $defaults['footer']), ['show_logo', 'show_powered_by']);
+        $footer = $bools($only($data['footer'], $defaults['footer']), ['show_logo', 'show_powered_by', 'show_source_link']);
         $footer['contact'] = $only($footer['contact'], $defaults['footer']['contact']);
         $footer['columns'] = array_values(array_map(fn ($c) => ['heading' => $c['heading'] ?? null, 'menu' => $c['menu'] ?? null], array_filter($footer['columns'], 'is_array')));
         $footer['social'] = array_values(array_map(fn ($s) => ['network' => $s['network'] ?? null, 'url' => $s['url'] ?? null], array_filter($footer['social'], 'is_array')));
