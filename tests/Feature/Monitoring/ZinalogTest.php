@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Monitoring\Zinalog\Redactor;
 use App\Monitoring\Zinalog\Zinalog;
 use App\Monitoring\Zinalog\ZinalogSettings;
+use Filament\Notifications\Notification;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\Events\JobProcessing;
@@ -247,6 +248,25 @@ describe('Site Settings', function () {
         'redirect' => [301, [], 'Zinalog did not log the test error'],
         'bad key' => [401, ['error' => 'Invalid API key'], 'Zinalog did not log the test error'],
         'server error' => [500, [], 'Zinalog did not log the test error'],
+    ]);
+
+    test('a 403 says who refused and why', function (array|string $body, string $message, array $values = []) {
+        fakeZinalog(Http::response($body, 403));
+
+        Livewire::test(SiteSettings::class)
+            ->set('data.logging.zinalog.url', 'https://zinalog.test')
+            ->set('data.logging.zinalog.api_key', 'zl_unsaved')
+            ->call('testZinalog')
+            ->assertNotified(Notification::make()
+                ->title('Zinalog did not log the test error')
+                ->body(__("message.{$message}", $values))
+                ->danger());
+    })->with([
+        'address not allowed' => [['error' => 'IP address 203.0.113.9 is not allowed for this API key'], 'zinalog_test_address_refused', ['ip' => '203.0.113.9']],
+        'IPv6 address not allowed' => [['error' => 'IP address 2001:db8::42 is not allowed for this API key'], 'zinalog_test_address_refused', ['ip' => '2001:db8::42']],
+        'address not known' => [['error' => 'IP address unknown is not allowed for this API key'], 'zinalog_test_address_unknown'],
+        'not an address' => [['error' => 'IP address <b>x</b> is not allowed for this API key'], 'zinalog_test_forbidden'],
+        'a firewall page' => ['<html>Attention Required! | Cloudflare</html>', 'zinalog_test_forbidden'],
     ]);
 
     test('the test button needs an address and a key', function () {

@@ -115,7 +115,7 @@ class Zinalog
     /**
      * Send a made-up error with the given details, saved or not.
      *
-     * @return array{Delivery, ?int}
+     * @return array{Delivery, ?int, ?string}
      */
     public function test(string $url, string $apiKey, string $service): array
     {

@@ -66,13 +66,32 @@ class ZinalogClient
      * One try with the given details, whatever is saved or paused.
      *
      * @param  array<string, mixed>  $payload
-     * @return array{Delivery, ?int}
+     * @return array{Delivery, ?int, ?string} the outcome, the HTTP status, and the IP address Zinalog refused
      */
     public function test(string $url, string $apiKey, array $payload): array
     {
         $response = $this->post($url, $apiKey, $payload, 5);
 
-        return [$this->outcome($response), $response?->status()];
+        return [$this->outcome($response), $response?->status(), $this->refusedAddress($response)];
+    }
+
+    /**
+     * The address Zinalog says the key does not allow: "unknown" when it could
+     * not tell, null when the refusal did not come from Zinalog.
+     */
+    private function refusedAddress(?Response $response): ?string
+    {
+        if ($response?->status() !== 403) {
+            return null;
+        }
+
+        $error = $response->json('error');
+
+        if (! is_string($error) || ! preg_match('/^IP address (\S+) is not allowed/', $error, $found)) {
+            return null;
+        }
+
+        return $found[1] === 'unknown' || filter_var($found[1], FILTER_VALIDATE_IP) ? $found[1] : null;
     }
 
     private function outcome(?Response $response): Delivery
