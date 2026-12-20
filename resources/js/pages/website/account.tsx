@@ -374,7 +374,7 @@ export default function WebsiteAccount({
     can_delete,
     delete_with,
 }: AccountProps) {
-    const { status } = usePage<SharedData>().props;
+    const { status, features } = usePage<SharedData>().props;
 
     return (
         <PublicLayout title={document_title}>
@@ -441,7 +441,7 @@ export default function WebsiteAccount({
                     <Section
                         id="delete"
                         title="Delete your account"
-                        intro="You can no longer sign in or open what you sent in. This cannot be undone."
+                        intro={`You can no longer sign in or open what you sent in.${features.billing ? ' Any paid plan ends straight away and is not charged again.' : ''} This cannot be undone.`}
                     >
                         <DeleteAccount confirmWith={delete_with} />
                     </Section>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Notifications\AccountApproved;
 use App\Services\Apps\MemberData;
+use App\Services\Billing\SubscriptionService;
 use App\Services\LoadEmailConfig;
 use App\Support\Features;
 use Database\Factories\UserFactory;
@@ -95,8 +96,10 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             $user->assignRole('user');
         });
 
+        // Their plans end first: if one cannot, the account stays as it is.
         // What they made in the website's app goes the way each collection says.
         static::deleting(function (User $user) {
+            app(SubscriptionService::class)->endAllFor($user);
             app(MemberData::class)->erase($user);
         });
     }
