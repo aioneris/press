@@ -90,6 +90,8 @@
     --color-site-text: var(--site-text);
     --color-site-text-muted: var(--site-text-muted);
     --color-site-border: var(--site-border);
+    /* Edges of form fields: at least 3:1 against the background, so people can see where to type. */
+    --color-site-field: color-mix(in srgb, var(--site-text) 52%, var(--site-background));
     --color-site-primary: var(--site-primary);
     --color-site-primary-contrast: var(--site-primary-contrast);
     --color-site-secondary: var(--site-secondary);
@@ -242,7 +244,7 @@
     --destructive: var(--site-error);
     --destructive-foreground: var(--site-error);
     --border: var(--site-border);
-    --input: var(--site-border);
+    --input: color-mix(in srgb, var(--site-text) 52%, var(--site-background));
     --ring: color-mix(in srgb, var(--site-primary) 55%, transparent);
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
@@ -310,6 +312,27 @@
 .site-prose :where(h2, h3, h4, h5, h6) {
     font-family: var(--site-font-heading);
     scroll-margin-top: 6rem;
+}
+
+/* A long word of code or a web address wraps instead of widening the page. */
+.site-prose :not(pre) > code,
+.site-prose a {
+    overflow-wrap: anywhere;
+}
+
+/* In a table it keeps its words whole: the table scrolls instead. */
+.site-prose :is(td, th) :is(code, a) {
+    overflow-wrap: normal;
+}
+
+/* Wide tables scroll sideways in their own box, not the page. */
+.site-prose .site-table-scroll {
+    overflow-x: auto;
+}
+
+.site-prose :is(.site-table-scroll, pre):focus-visible {
+    outline: 2px solid var(--site-primary);
+    outline-offset: 2px;
 }
 
 /* Table cells hold a paragraph each: no paragraph spacing inside a cell. */

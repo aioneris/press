@@ -21,7 +21,7 @@ export default function AuthSimpleLayout({ children, title, description }: AuthL
     return (
         <div className="bg-background relative isolate flex min-h-svh flex-col overflow-hidden">
             <MaintenanceBar />
-            <div className="flex flex-1 flex-col items-center justify-center p-4 md:p-6">
+            <main className="flex flex-1 flex-col items-center justify-center p-4 md:p-6">
                 <div
                     aria-hidden="true"
                     className="bg-site-primary/15 pointer-events-none absolute -top-40 -left-32 -z-10 size-[34rem] rounded-full blur-3xl"
@@ -50,7 +50,7 @@ export default function AuthSimpleLayout({ children, title, description }: AuthL
                         </div>
                     </div>
                 </div>
-            </div>
+            </main>
         </div>
     );
 }

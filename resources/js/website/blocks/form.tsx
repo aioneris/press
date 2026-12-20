@@ -5,11 +5,12 @@ import { useForm, usePage } from '@inertiajs/react';
 import { CheckCircle2, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, type FormEvent } from 'react';
 import { BlockHeading, BlockShell } from '../block-shell';
+import { focusFirstError } from '../focus-first-error';
 import { FOCUS_RING } from '../links';
 import type { BlockProps } from './types';
 
 const INPUT = cn(
-    'border-site-border bg-site-background text-site-text placeholder:text-site-text-muted rounded-site block w-full border px-3.5 py-2.5 text-base',
+    'border-site-field bg-site-background text-site-text placeholder:text-site-text-muted rounded-site block w-full border px-3.5 py-2.5 text-base',
     FOCUS_RING,
 );
 
@@ -32,6 +33,16 @@ function useTurnstile(siteKey: string | null) {
     }, [siteKey]);
 }
 
+/** The star is for the eye: the field itself tells screen readers it is required. */
+function Required() {
+    return (
+        <span className="text-site-error" aria-hidden="true">
+            {' '}
+            *
+        </span>
+    );
+}
+
 export default function FormBlock({ block, nested }: BlockProps<'form'>) {
     const { heading, intro, form } = block.data;
     const { formSubmitted } = usePage<SharedData>().props;
@@ -48,13 +59,20 @@ export default function FormBlock({ block, nested }: BlockProps<'form'>) {
     useTurnstile(form.captcha_site_key);
 
     const sent = formSubmitted?.form === form.id ? formSubmitted.message : null;
+
+    // The form makes way for the message: take the keyboard and screen readers along.
+    const thanks = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (sent) thanks.current?.focus();
+    }, [sent]);
+
     const error = (key: string) => (errors as Record<string, string | undefined>)[`fields.${key}`];
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const captcha = ref.current ? String(new FormData(ref.current).get('cf-turnstile-response') ?? '') : '';
         transform((current) => ({ ...current, page: window.location.pathname, captcha }));
-        post(form.action, { preserveScroll: true, onSuccess: () => reset('fields') });
+        post(form.action, { preserveScroll: true, onSuccess: () => reset('fields'), onError: () => focusFirstError(ref.current) });
     };
 
     const setAnswer = (key: string, value: string | boolean) => setData('fields', { ...data.fields, [key]: value });
@@ -65,7 +83,12 @@ export default function FormBlock({ block, nested }: BlockProps<'form'>) {
             {intro && <p className="text-site-text-muted mb-8 text-lg">{intro}</p>}
 
             {sent ? (
-                <div role="status" className="border-site-border bg-site-surface rounded-site flex items-start gap-3 border p-5 text-left">
+                <div
+                    ref={thanks}
+                    tabIndex={-1}
+                    role="status"
+                    className="border-site-border bg-site-surface rounded-site flex items-start gap-3 border p-5 text-left outline-none"
+                >
                     <CheckCircle2 className="text-site-success mt-0.5 size-5 shrink-0" aria-hidden="true" />
                     <p className="font-medium">{sent}</p>
                 </div>
@@ -96,7 +119,7 @@ export default function FormBlock({ block, nested }: BlockProps<'form'>) {
                                         />
                                         <span>
                                             {field.label}
-                                            {field.required && field.type === 'checkbox' && <span className="text-site-error"> *</span>}
+                                            {field.required && field.type === 'checkbox' && <Required />}
                                         </span>
                                     </label>
                                     {field.help && (
@@ -119,7 +142,7 @@ export default function FormBlock({ block, nested }: BlockProps<'form'>) {
                             <div key={field.key}>
                                 <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
                                     {field.label}
-                                    {field.required && <span className="text-site-error"> *</span>}
+                                    {field.required && <Required />}
                                 </label>
                                 {field.type === 'textarea' ? (
                                     <textarea
@@ -182,10 +205,14 @@ export default function FormBlock({ block, nested }: BlockProps<'form'>) {
                     {form.captcha_site_key && <div className="cf-turnstile" data-sitekey={form.captcha_site_key} />}
 
                     {(errors as Record<string, string | undefined>).captcha && (
-                        <p className="text-site-error text-sm">{(errors as Record<string, string | undefined>).captcha}</p>
+                        <p role="alert" className="text-site-error text-sm">
+                            {(errors as Record<string, string | undefined>).captcha}
+                        </p>
                     )}
                     {(errors as Record<string, string | undefined>).fields && (
-                        <p className="text-site-error text-sm">{(errors as Record<string, string | undefined>).fields}</p>
+                        <p role="alert" className="text-site-error text-sm">
+                            {(errors as Record<string, string | undefined>).fields}
+                        </p>
                     )}
 
                     <button
