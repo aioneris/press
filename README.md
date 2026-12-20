@@ -43,6 +43,10 @@ Open `http://localhost` for the site or `http://localhost/admin` to start the se
 
 See the [contribution guide](CONTRIBUTING.md) to report bugs, run tests, or open a pull request.
 
+## Security
+
+Please report vulnerabilities privately. The [security policy](SECURITY.md) explains how.
+
 ## License
 
 Press by C, including [Press AI](packages/press-ai/README.md), is licensed under the [GNU Affero General Public License v3.0 only](LICENSE.md) (`AGPL-3.0-only`).

@@ -6,7 +6,7 @@ We welcome bug reports, documentation fixes, tests, and code changes. If you’r
 
 Search [existing issues](https://github.com/aioneris/press/issues) for the same problem. If you open a new issue, include the steps to reproduce it, what you expected, what happened, and the version or commit you tested. Mention your browser for display issues.
 
-Remove credentials, personal data, and private site content from logs and screenshots. If you find a security vulnerability, contact the maintainers privately and keep exploit details out of public issues.
+Remove credentials, personal data, and private site content from logs and screenshots. If you find a security vulnerability, don’t open an issue. Report it privately as described in the [security policy](SECURITY.md).
 
 ## Set up your development environment
 

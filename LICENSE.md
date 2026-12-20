@@ -1,9 +1,3 @@
-Copyright (c) Aioneris
-
-Licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only).
-
----
-
 GNU AFFERO GENERAL PUBLIC LICENSE
 Version 3, 19 November 2007
 
