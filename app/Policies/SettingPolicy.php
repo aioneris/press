@@ -15,7 +15,7 @@ class SettingPolicy
     }
 
     /**
-     * Email, social sign-in, payment and storage credentials:
+     * Email, social sign-in, payment, storage and error logging credentials:
      * super admins only.
      */
     public function manageCredentials(User $user): bool

@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Clusters\UsersAndRoles;
 use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Resources\UserResource\RelationManagers\RolesRelationManager;
 use App\Models\User;
+use App\Services\Billing\PlanNotEnded;
 use BezhanSalleh\FilamentShield\Contracts\HasShieldPermissions;
 use BezhanSalleh\FilamentShield\Traits\HasShieldFormComponents;
 use Closure;
@@ -42,6 +44,9 @@ class UserResource extends Resource implements HasShieldPermissions
 {
     use HasShieldFormComponents;
 
+    /** Said before an account is deleted. */
+    public const PLANS_END = 'Any paid plan ends straight away, and restoring the account does not bring it back.';
+
     protected static function superAdminRoleName(): string
     {
         return User::superAdminRoleName();
@@ -67,12 +72,11 @@ class UserResource extends Resource implements HasShieldPermissions
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?string $cluster = UsersAndRoles::class;
 
-    public static function getNavigationGroup(): ?string
-    {
-        return __('message.system_group');
-    }
+    protected static ?string $slug = 'accounts';
+
+    protected static ?int $navigationSort = 1;
 
     public static function canAccess(): bool
     {
@@ -216,7 +220,8 @@ class UserResource extends Resource implements HasShieldPermissions
                     ->label(__('message.updated_at'))
                     ->dateTime()
                     ->sortable()
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\TrashedFilter::make(),
@@ -334,14 +339,15 @@ class UserResource extends Resource implements HasShieldPermissions
                     ->authorize(fn (User $record) => static::canDeleteRecord($record))
                     ->visible(fn (User $record) => static::canDeleteRecord($record))
                     ->modalHeading('Trash User')
-                    ->modalDescription('Are you sure you want to temporarily delete this user?')
+                    ->modalDescription('Are you sure you want to temporarily delete this user? '.static::PLANS_END)
+                    ->using(fn (User $record) => static::deleteAccount($record))
                     ->modalSubmitActionLabel('Yes, trash user'),
 
                 RestoreAction::make()->icon('heroicon-o-arrow-path')
                     ->color('success')
                     ->label('')
                     ->authorize(fn (User $record) => auth()->user()?->can('restore', $record))
-                    ->visible(fn (User $record) => auth()->user()?->can('restore', $record)),
+                    ->visible(fn (User $record) => $record->trashed() && auth()->user()?->can('restore', $record)),
 
                 ForceDeleteAction::make()
                     ->icon('heroicon-o-trash')
@@ -349,7 +355,8 @@ class UserResource extends Resource implements HasShieldPermissions
                     ->label('')
                     ->authorize(fn (User $record) => static::canForceDeleteRecord($record))
                     ->modalHeading('Permanently Delete User')
-                    ->modalDescription('This action cannot be undone. Are you sure you want to permanently delete this user?')
+                    ->modalDescription('This action cannot be undone. Are you sure you want to permanently delete this user? '.static::PLANS_END)
+                    ->using(fn (User $record) => static::deleteAccount($record, forGood: true))
                     ->modalSubmitActionLabel('Yes, delete permanently')
                     ->visible(fn (User $record) => static::canForceDeleteRecord($record)),
             ])
@@ -371,6 +378,7 @@ class UserResource extends Resource implements HasShieldPermissions
                             Notification::make()->title(trans_choice(':count account approved|:count accounts approved', $approved))->success()->send();
                         }),
                     DeleteBulkAction::make()
+                        ->modalDescription('Are you sure you would like to do this? '.static::PLANS_END)
                         ->color('success')
                         ->icon('heroicon-o-trash')
                         ->authorize(fn () => auth()->user()?->can('deleteAny', User::class))
@@ -388,10 +396,13 @@ class UserResource extends Resource implements HasShieldPermissions
                                 return;
                             }
 
-                            self::onlyAllowed($records, static::canDeleteRecord(...))->each->delete();
+                            self::onlyAllowed($records, static::canDeleteRecord(...))->each(function (User $record): void {
+                                static::deleteAccount($record);
+                            });
                         }),
 
                     ForceDeleteBulkAction::make()
+                        ->modalDescription('This action cannot be undone. Are you sure you would like to do this? '.static::PLANS_END)
                         ->authorize(fn () => auth()->user()?->can('forceDeleteAny', User::class))
                         ->visible(fn () => auth()->user()?->can('forceDeleteAny', User::class))
                         ->action(function ($records) {
@@ -407,7 +418,9 @@ class UserResource extends Resource implements HasShieldPermissions
                                 return;
                             }
 
-                            self::onlyAllowed($records, static::canForceDeleteRecord(...))->each->forceDelete();
+                            self::onlyAllowed($records, static::canForceDeleteRecord(...))->each(function (User $record): void {
+                                static::deleteAccount($record, forGood: true);
+                            });
                         }),
                     RestoreBulkAction::make()
                         ->authorize(fn () => auth()->user()?->can('restoreAny', User::class))
@@ -416,6 +429,25 @@ class UserResource extends Resource implements HasShieldPermissions
                 ]),
 
             ]);
+    }
+
+    /**
+     * Delete an account, or say why it has to stay for now.
+     */
+    public static function deleteAccount(User $record, bool $forGood = false): bool
+    {
+        try {
+            return (bool) ($forGood ? $record->forceDelete() : $record->delete());
+        } catch (PlanNotEnded) {
+            Notification::make()
+                ->title("{$record->name} was not deleted")
+                ->body('Their paid plan could not be ended with the payment provider. Try again in a few minutes, or check the payment keys.')
+                ->danger()
+                ->persistent()
+                ->send();
+
+            return false;
+        }
     }
 
     /**

@@ -69,13 +69,19 @@ test('saving without typing a secret keeps it, and typing one replaces it', func
 test('staff who may change settings do not see or change credentials', function () {
     $this->actingAs(settingsEditor());
     $mailer = Setting::getValue('email.client_name');
+    $sending = Setting::getBooleanValue('features.email_sending', false);
 
     $page = Livewire::test(SiteSettings::class)
         ->assertOk()
         ->assertDontSee(__('message.resend_api_key'))
+        ->assertDontSee(__('message.email_sending'))
+        ->assertDontSee(__('message.enable_social_login'))
+        ->assertSee('Let people create accounts')
         ->assertDontSee(__('message.stripe_secret_key'))
         ->set('data.site.description', 'Changed by staff')
         ->set('data.email.client_name', 'log')
+        ->set('data.features.email_sending', ! $sending)
+        ->set('data.features.enable_email_verification', true)
         ->set('data.email.resend.api_key', 're_attacker')
         ->set('data.social.google.client_id', 'attacker')
         ->set('data.storage.bucket', 'attacker')
@@ -86,6 +92,8 @@ test('staff who may change settings do not see or change credentials', function 
 
     expect(Setting::getValue('site.description'))->toBe('Changed by staff')
         ->and(Setting::getValue('email.client_name'))->toBe($mailer)
+        ->and(Setting::getBooleanValue('features.email_sending', false))->toBe($sending)
+        ->and(Setting::getBooleanValue('features.enable_email_verification', false))->toBeFalse()
         ->and(Setting::getValue('email.resend.api_key'))->toBe('re_saved_secret')
         ->and(Setting::getValue('payments.stripe.secret_key'))->toBe('sk_live_saved_secret')
         ->and(Setting::getValue('social.google.client_id'))->not->toBe('attacker')

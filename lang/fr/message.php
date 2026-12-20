@@ -19,7 +19,7 @@ return [
 
     // Onglets
     'site_tab' => 'Site',
-    'social_login_tab' => 'Connexion Sociale',
+    'logins_tab' => 'Connexions',
     'features_tab' => 'Fonctionnalités',
     'email_clients_tab' => 'Clients Email',
     'payment_gateways_tab' => 'Passerelles de Paiement',
@@ -57,7 +57,6 @@ return [
     'enable_social_login' => 'Activer la Connexion Sociale',
     'social_login_helper' => 'Un fournisseur apparaît à la connexion une fois ses clés saisies.',
     'enable_magic_link' => 'Activer la Connexion par Lien Magique',
-    'modules_section' => 'Modules Optionnels',
     'not_in_plan' => 'Non inclus dans votre offre',
     'enable_billing' => 'Activer la Facturation Stripe',
     'billing_toggle_helper' => 'Tarifs et paiement. Les abonnements existants continuent.',
@@ -147,7 +146,9 @@ return [
     'zinalog_test_passed_helper' => 'Cherchez « Test error from Press by C » dans votre tableau de bord Zinalog.',
     'zinalog_test_failed' => 'Zinalog n\'a pas enregistré l\'erreur de test',
     'zinalog_test_unauthorised' => 'La clé API est incorrecte, révoquée ou expirée.',
-    'zinalog_test_forbidden' => 'Accès refusé (403). Vérifiez les adresses IP autorisées pour cette clé API.',
+    'zinalog_test_address_refused' => 'La clé API est correcte, mais elle n\'autorise pas l\'adresse IP de ce serveur, :ip. Dans Zinalog, créez une nouvelle clé avec :ip dans « Allowed IPs », ou en laissant ce champ vide.',
+    'zinalog_test_address_unknown' => 'La clé API est correcte, mais elle n\'autorise que certaines adresses IP et Zinalog ne peut pas déterminer celle de ce serveur. Définissez TRUST_PROXY=true sur le serveur Zinalog et redémarrez-le, ou créez une nouvelle clé en laissant « Allowed IPs » vide.',
+    'zinalog_test_forbidden' => 'Un service placé devant Zinalog, comme Cloudflare ou un pare-feu, a refusé la requête (403) avant que Zinalog ne vérifie la clé API. Autorisez-y les requêtes de ce serveur vers /api/logs.',
     'zinalog_test_rate_limited' => 'Cette clé API a atteint sa limite. Réessayez dans une minute.',
     'zinalog_test_unreachable' => 'Le serveur n\'a pas répondu, ou a renvoyé une erreur. Vérifiez l\'adresse et que Zinalog fonctionne.',
     'zinalog_test_rejected' => 'Cette adresse ne répond pas comme un serveur Zinalog (statut :status). Utilisez l\'adresse de votre tableau de bord, en https:// s\'il a un certificat.',
@@ -172,6 +173,7 @@ return [
     // Actions & Messages
     'save_changes' => 'Enregistrer les Modifications',
     'settings_saved' => 'Paramètres enregistrés avec succès',
+    'settings_not_saved' => 'Rien n’a encore été enregistré. Corrigez d’abord ceci :',
     'uploading_logo' => 'Téléchargement du logo...',
 
     // Titres

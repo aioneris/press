@@ -18,7 +18,7 @@ return [
 
     // Tabs
     'site_tab' => 'Site',
-    'social_login_tab' => 'Social Login',
+    'logins_tab' => 'Logins',
     'features_tab' => 'Features',
     'email_clients_tab' => 'Email Clients',
     'payment_gateways_tab' => 'Payment Gateways',
@@ -56,7 +56,6 @@ return [
     'enable_social_login' => 'Enable Social Login',
     'social_login_helper' => 'A provider shows on the login page once its keys are saved.',
     'enable_magic_link' => 'Enable Magic Link Login',
-    'modules_section' => 'Optional Modules',
     'not_in_plan' => 'Not included in your plan',
     'enable_billing' => 'Enable Stripe Billing',
     'billing_toggle_helper' => 'Pricing and checkout. Existing subscriptions keep working.',
@@ -146,7 +145,9 @@ return [
     'zinalog_test_passed_helper' => 'Look for "Test error from Press by C" in your Zinalog dashboard.',
     'zinalog_test_failed' => 'Zinalog did not log the test error',
     'zinalog_test_unauthorised' => 'The API key is wrong, revoked or expired.',
-    'zinalog_test_forbidden' => 'Access was refused (403). Check the IP addresses allowed for this API key.',
+    'zinalog_test_address_refused' => 'The API key is right, but it does not allow this server\'s IP address, :ip. In Zinalog, create a new key with :ip under Allowed IPs, or with that field empty.',
+    'zinalog_test_address_unknown' => 'The API key is right, but it only allows certain IP addresses and Zinalog cannot tell which one this server has. Set TRUST_PROXY=true on the Zinalog server and restart it, or create a new key with Allowed IPs empty.',
+    'zinalog_test_forbidden' => 'Something in front of Zinalog, such as Cloudflare or a firewall, refused the request (403) before Zinalog could check the API key. Allow this server\'s requests to /api/logs there.',
     'zinalog_test_rate_limited' => 'This API key has reached its rate limit. Try again in a minute.',
     'zinalog_test_unreachable' => 'The server did not answer, or answered with an error. Check the address and that Zinalog is running.',
     'zinalog_test_rejected' => 'That address did not answer like a Zinalog server (status :status). Use the address of your own dashboard, starting with https:// if it has a certificate.',
@@ -171,6 +172,7 @@ return [
     // Actions & Messages
     'save_changes' => 'Save Changes',
     'settings_saved' => 'Settings Saved Successfully',
+    'settings_not_saved' => 'Nothing was saved yet. Correct this first:',
     'uploading_logo' => 'Uploading Logo...',
 
     // Titles
