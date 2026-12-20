@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\InvalidRequestException;
 
 /**
  * Manages local and Stripe-backed subscription lifecycle operations.
@@ -330,6 +331,53 @@ class SubscriptionService
                 ]),
             ]);
         });
+    }
+
+    /**
+     * End every plan of an account that is about to be deleted, straight
+     * away. Afterwards nothing is left here to cancel a plan with, so when a
+     * provider cannot confirm it the account has to stay.
+     *
+     * @throws PlanNotEnded
+     */
+    public function endAllFor(User $user): void
+    {
+        $running = CustomerSubscription::query()->where('user_id', $user->getKey())->whereNull('ended_at')->get();
+
+        foreach ($running as $subscription) {
+            try {
+                $this->endForGood($subscription);
+            } catch (\Throwable $e) {
+                report($e);
+
+                throw PlanNotEnded::because($e);
+            }
+        }
+    }
+
+    private function endForGood(CustomerSubscription $subscription): void
+    {
+        if ($subscription->renewsAutomatically() && data_get($subscription->metadata, 'provider') === PaystackBilling::PROVIDER) {
+            app(PaystackBilling::class)->endForGood($subscription);
+
+            return;
+        }
+
+        try {
+            $this->cancel($subscription, immediately: true);
+        } catch (InvalidRequestException $e) {
+            // Stripe answers this for one that has ended already: nothing is charged.
+            if ($e->getStripeCode() !== 'resource_missing') {
+                throw $e;
+            }
+
+            $subscription->update([
+                'current_subscription_key' => null,
+                'status' => 'canceled',
+                'canceled_at' => $subscription->canceled_at ?? now(),
+                'ended_at' => now(),
+            ]);
+        }
     }
 
     public function resume(CustomerSubscription $subscription): CustomerSubscription
