@@ -91,7 +91,7 @@ final class BlogTemplate extends StarterTemplate
                             $this->heading('How it works'),
                             $this->bullets(['A new essay every Sunday.', 'Short notes in between.', 'No sponsored posts, ever.']),
                         ),
-                        ['type' => 'author', 'data' => ['heading' => 'The editor', 'name' => 'Sam Rivera', 'role' => 'Writer and editor', 'bio' => 'Sam has written about culture and cities for fifteen years.', 'link_label' => 'Write to Sam', 'link_url' => '{page:contact}']],
+                        ['type' => 'author', 'data' => ['heading' => 'The editor', 'name' => 'Your name', 'role' => 'Writer and editor', 'bio' => 'Write a line or two about yourself here.', 'link_label' => 'Write to me', 'link_url' => '{page:contact}']],
                     ],
                 ],
                 'contact' => [

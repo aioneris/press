@@ -99,7 +99,7 @@ final class PageWriter
 
         Writing:
         - Write specific, natural copy for this business, in the language of the description. No lorem ipsum, no placeholder brackets.
-        - Never present invented facts as real: no made-up awards, clients, prices, years or figures. Use stats only for numbers the description gives. Testimonials and team members are optional; if you include them, they are samples for the owner to replace: use the company "Sample client" and plain first names.
+        - Never present invented facts as real: no made-up awards, clients, reviews, quotes, people, ratings, prices, years or figures, and no promises the description does not make, such as a reply time, a guarantee or a certificate. Use stats only for numbers the description gives, and team only for people it names.
         - Respect field limits (max:N is a character limit for text).
         - Home page: 4 to 9 blocks. Other pages: 2 to 6 blocks, at most {$max}. Most pages start with a hero.
         - seo_description: one sentence of at most 155 characters.
