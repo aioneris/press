@@ -20,15 +20,15 @@ class DatabaseSearch implements SearchEngine
 
     private const SNIPPET_LENGTH = 180;
 
-    public function search(string $query, int $perPage, int $page, array $types): LengthAwarePaginator
+    public function search(string $query, int $perPage, int $page, array $types, ?array $only = null): LengthAwarePaginator
     {
         $words = self::words($query);
 
-        if ($words === [] || $types === []) {
+        if ($words === [] || $types === [] || $only === []) {
             return new LengthAwarePaginator([], 0, $perPage, $page);
         }
 
-        $search = SearchDocument::query()->whereIn('content_type', $types);
+        $search = SearchDocument::query()->whereIn('content_type', $types)->when($only !== null, fn (Builder $q) => $q->whereIn('content_id', $only));
 
         foreach ($words as $word) {
             $like = '%'.self::escape($word).'%';

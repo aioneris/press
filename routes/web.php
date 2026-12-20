@@ -10,6 +10,7 @@ use App\Http\Controllers\Website\BlogController;
 use App\Http\Controllers\Website\CommentController;
 use App\Http\Controllers\Website\ContentPasswordController;
 use App\Http\Controllers\Website\DesignPreviewController;
+use App\Http\Controllers\Website\DocsSearchController;
 use App\Http\Controllers\Website\FormSubmissionController;
 use App\Http\Controllers\Website\NewsletterController;
 use App\Http\Controllers\Website\PageController;
@@ -51,6 +52,7 @@ Route::get('website-exports/{name}', WebsiteExportController::class)
     ->name('website-exports.download');
 
 Route::get('search', SearchController::class)->middleware('throttle:60,1')->name('website.search');
+Route::get('search/docs', DocsSearchController::class)->middleware('throttle:120,1')->name('website.docs-search');
 
 // The website's app: members add and change records and entries, and keep their account. Access
 // rules decide each request; AccountController answers /account itself while apps are off.

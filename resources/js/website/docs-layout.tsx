@@ -1,17 +1,12 @@
 import { cn } from '@/lib/utils';
+import type { SharedData } from '@/types';
 import type { NavLink, PublicPage, TocHeading } from '@/types/website';
 import { usePage } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight, ChevronDown, Menu } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { FOCUS_RING, SmartLink } from './links';
+import { DocsSearch, DocsSearchButton } from './docs-search';
+import { FOCUS_RING, pathOf, SmartLink } from './links';
 import { BlockList, PreviewContext } from './page-renderer';
-
-/** The path of a menu link or page address, without origin, query or fragment. */
-function pathOf(url: string): string {
-    const path = url.replace(/^[a-z]+:\/\/[^/]+/i, '').split(/[?#]/)[0];
-
-    return path === '' ? '/' : path.replace(/(.)\/$/, '$1');
-}
 
 /** Every page in the sidebar, in reading order, for previous and next. */
 function readingOrder(menu: NavLink[]): NavLink[] {
@@ -183,19 +178,23 @@ function Pager({ previous, next }: { previous?: NavLink; next?: NavLink }) {
  * previous and next pages in the menu.
  */
 export function DocsLayout({ page, menu, preview }: { page: PublicPage; menu: NavLink[]; preview: boolean }) {
-    const { url } = usePage();
+    const { url, props } = usePage<SharedData>();
     const path = pathOf(page.url || url);
     const order = readingOrder(menu);
     const position = order.findIndex((link) => pathOf(link.url) === path);
     const section = menu.find((item) => item.children?.some((child) => pathOf(child.url) === path));
     const headings = page.toc ?? [];
     const [menuOpen, setMenuOpen] = useState(false);
+    const [searching, setSearching] = useState(false);
+    const searchable = props.features.public_search;
 
     return (
         <div className="site-docs flex w-full">
+            {searchable && <DocsSearch menu={menu} open={searching} setOpen={setSearching} />}
             {menu.length > 0 && (
                 <aside className="site-docs-sidebar border-site-border hidden w-[17.5rem] shrink-0 border-r lg:block" aria-label="Documentation">
                     <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto px-5 pt-6 pb-10">
+                        {searchable && <DocsSearchButton onOpen={() => setSearching(true)} className="mb-4 w-full" />}
                         <Sidebar menu={menu} path={path} />
                     </div>
                 </aside>
@@ -204,6 +203,9 @@ export function DocsLayout({ page, menu, preview }: { page: PublicPage; menu: Na
             <div className="min-w-0 flex-1 px-5 pt-8 pb-14 sm:px-8 lg:px-12 lg:pt-12">
                 <div className="flex gap-12">
                     <article className="site-docs-content min-w-0 flex-1 xl:max-w-[46rem]">
+                        {searchable && (
+                            <DocsSearchButton onOpen={() => setSearching(true)} className={cn('mb-3 w-full', menu.length > 0 && 'lg:hidden')} />
+                        )}
                         {menu.length > 0 && (
                             <div className="mb-6 lg:hidden">
                                 <button
