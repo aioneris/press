@@ -126,6 +126,11 @@ final class AppSettingsForm
                 ->default('clear')
                 ->selectablePlaceholder(false)
                 ->required(),
+            Toggle::make('once')
+                ->label('One for each person')
+                ->helperText('Nobody can have two with the same link, such as two applications for one job. Those already there stay.')
+                ->visible(fn (Get $get) => $get('../../kind') === ContentCollection::KIND_RECORD)
+                ->columnSpanFull(),
         ]);
     }
 

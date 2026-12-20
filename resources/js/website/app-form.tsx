@@ -7,7 +7,7 @@ import { Captcha } from './captcha';
 import { FOCUS_RING, SmartLink } from './links';
 
 export const INPUT = cn(
-    'border-site-border bg-site-background text-site-text placeholder:text-site-text-muted rounded-site block w-full min-w-0 border px-3.5 py-2.5 text-base',
+    'border-site-field bg-site-background text-site-text placeholder:text-site-text-muted rounded-site block w-full min-w-0 border px-3.5 py-2.5 text-base',
     FOCUS_RING,
 );
 

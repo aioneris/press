@@ -40,6 +40,7 @@ class AppBlocks
         private readonly EntryListings $listings,
         private readonly FormTokens $tokens,
         private readonly Captcha $captcha,
+        private readonly Relationships $relationships,
     ) {}
 
     /**
@@ -74,6 +75,10 @@ class AppBlocks
             if ($field['target'] === $current->collection->key) {
                 $presets[$key] = [$current->entry->getKey()];
                 unset($fields[$key]);
+
+                if (! $preview && ($member = AccessRules::member($user)) !== null && $this->relationships->taken($member->getKey(), $collection, $field, $presets[$key])) {
+                    return ['notice' => ['text' => __('You have already sent one for this.'), 'link' => ['label' => __('Open my account'), 'url' => route('website.account', absolute: false)]]] + $shown;
+                }
             }
         }
 
@@ -203,6 +208,8 @@ class AppBlocks
             $edit = $edit['fields'] === [] ? null : $edit;
         }
 
+        $closed = array_column(array_filter($collection->app()['statuses'], fn (array $status) => $status['locked']), 'key');
+
         return ['heading' => $data['heading'], 'back_url' => $back, 'item' => [
             'id' => $item->getKey(),
             'title' => $this->items->name($item),
@@ -212,7 +219,7 @@ class AppBlocks
             'fields' => $this->items->fields($item, $user, $data['field_keys']),
             'live_url' => $this->items->liveUrl($collection, $item),
             'lock_version' => $item->lock_version,
-            'moves' => $records ? array_map(fn (array $move) => ['key' => $move['key'], 'label' => $move['label']], $this->records->moves($user, $item)) : [],
+            'moves' => $records ? array_map(fn (array $move) => ['key' => $move['key'], 'label' => $move['label'], 'closes' => $this->access->owns($user, $item) && in_array($move['to'], $closed, true)], $this->records->moves($user, $item)) : [],
             'move_action' => route('website.app.move', ['collection' => $collection->key, 'item' => $item->getKey()], false),
             'edit' => $edit,
             'delete_action' => $data['allow_delete'] && $can('delete') ? route('website.app.delete', ['collection' => $collection->key, 'item' => $item->getKey()], false) : null,

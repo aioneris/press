@@ -76,8 +76,12 @@ function Item({ item, as }: { item: AppItem; as: 'h2' | 'h3' }) {
                                         key={move.key}
                                         type="button"
                                         disabled={busy}
-                                        onClick={() => router.post(item.move_action, { move: move.key, lock_version: item.lock_version }, during)}
-                                        className={PRIMARY_BUTTON}
+                                        onClick={() => {
+                                            if (!move.closes || window.confirm(`${move.label}? You cannot undo this.`)) {
+                                                router.post(item.move_action, { move: move.key, lock_version: item.lock_version }, during);
+                                            }
+                                        }}
+                                        className={move.closes ? DANGER_BUTTON : PRIMARY_BUTTON}
                                     >
                                         {move.label}
                                     </button>

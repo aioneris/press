@@ -76,7 +76,7 @@ class EntryFields
 
         Validator::make(['fields' => $fields], [
             'fields' => ['array', 'max:'.self::MAX_FIELDS],
-            'fields.*' => ['array:key,label,type,help,required,public,searchable,filterable,sortable,options,currency,default,target,max,on_delete,see,change'],
+            'fields.*' => ['array:key,label,type,help,required,public,searchable,filterable,sortable,options,currency,default,target,max,on_delete,once,see,change'],
             'fields.*.key' => ['nullable', 'string', 'regex:'.self::KEY_PATTERN, 'distinct', Rule::notIn(self::BUILT_IN)],
             'fields.*.label' => ['required', 'string', 'max:80'],
             'fields.*.type' => ['required', Rule::enum(EntryFieldType::class)],
@@ -94,6 +94,7 @@ class EntryFields
             'fields.*.target' => ['nullable', 'string', 'regex:'.self::KEY_PATTERN],
             'fields.*.max' => ['nullable', 'integer', 'between:1,'.self::MAX_LINKS],
             'fields.*.on_delete' => ['nullable', Rule::in(self::ON_DELETE)],
+            'fields.*.once' => ['nullable', 'boolean'],
             'fields.*.see' => ['nullable', 'array', 'list', 'max:20'],
             'fields.*.see.*' => ['string', 'regex:'.AccessRules::PATTERN],
             'fields.*.change' => ['nullable', 'array', 'list', 'max:20'],
@@ -138,6 +139,8 @@ class EntryFields
                 'target' => null,
                 'max' => null,
                 'on_delete' => null,
+                // Each person can have one record for each thing it links to.
+                'once' => $records && $type === EntryFieldType::Relationship && ($field['once'] ?? false),
                 'see' => $see,
                 'change' => $records && $public ? array_values(array_unique($field['change'] ?? [])) : [],
             ];

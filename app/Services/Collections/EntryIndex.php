@@ -41,7 +41,9 @@ class EntryIndex
 
     public function write(Entry $entry, ?ContentVersion $version): void
     {
-        EntryValue::query()->where('entry_id', $entry->getKey())->delete();
+        // By ID, and only when there are any: see Relationships::write().
+        $old = EntryValue::query()->where('entry_id', $entry->getKey())->pluck('id');
+        $old->isEmpty() ?: EntryValue::query()->whereKey($old)->delete();
 
         $this->relationships->write(Entry::contentType(), $entry->getKey(), $entry->collection, (array) $version?->get('values', []));
 
