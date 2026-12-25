@@ -2,15 +2,20 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
+use App\Filament\Content\MediaPicker;
 use App\Filament\Resources\ErrorPageResource\Pages;
 use App\Models\ErrorPage;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -28,9 +33,9 @@ class ErrorPageResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-exclamation-triangle';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Components';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::PUBLISH;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $navigationLabel = 'Error pages';
 
@@ -53,29 +58,64 @@ class ErrorPageResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->columns(1)->schema([
-            TextInput::make('heading')
-                ->required()
-                ->maxLength(120),
-            Textarea::make('message')
-                ->required()
-                ->rows(3)
-                ->maxLength(500),
+        return $schema->columns(1)->schema(self::fields());
+    }
+
+    /**
+     * The wording, picture and layout of one error page.
+     *
+     * @return list<mixed>
+     */
+    public static function fields(): array
+    {
+        return [
             Grid::make(['default' => 1, 'sm' => 2])->schema([
-                TextInput::make('button_label')
-                    ->label('Button text')
-                    ->maxLength(60)
-                    ->helperText('Leave empty for no button.'),
-                TextInput::make('button_url')
-                    ->label('Button link')
-                    ->placeholder('/ or /contact')
-                    ->maxLength(255)
-                    ->requiredWith('button_label')
-                    // An address on this site, a section, or a full web address: never javascript: and the like.
-                    ->regex('#^(/(?!/)|\#|https?://)\S*$#i')
-                    ->validationMessages(['regex' => 'Use an address such as /contact or https://example.com.']),
+                Group::make([
+                    TextInput::make('heading')
+                        ->required()
+                        ->maxLength(120),
+                    Textarea::make('message')
+                        ->required()
+                        ->rows(2)
+                        ->maxLength(500),
+                    Grid::make(['default' => 2])->schema([
+                        TextInput::make('button_label')
+                            ->label('Button text')
+                            ->maxLength(60)
+                            ->placeholder('No button'),
+                        TextInput::make('button_url')
+                            ->label('Button link')
+                            ->placeholder('/ or /contact')
+                            ->maxLength(255)
+                            ->requiredWith('button_label')
+                            // An address on this site, a section, or a full web address: never javascript: and the like.
+                            ->regex('#^(/(?!/)|\#|https?://)\S*$#i')
+                            ->validationMessages(['regex' => 'Use an address such as /contact or https://example.com.']),
+                    ]),
+                ]),
+                Group::make([
+                    MediaPicker::make('image_id', 'Picture', previewHeight: '104')
+                        ->createOptionAction(fn (Action $action) => $action
+                            ->modalHeading('Upload a picture')
+                            ->extraModalWindowAttributes(['class' => 'cp-error-editor']))
+                        ->placeholder('Choose an image (optional)')
+                        ->live(),
+                    Radio::make('style')
+                        ->label('Layout')
+                        ->options([
+                            'centered' => 'Above text',
+                            'split' => 'Beside text',
+                            'cover' => 'Behind text',
+                        ])
+                        ->inline()
+                        ->inlineLabel(false)
+                        ->default(ErrorPage::DEFAULT_STYLE)
+                        ->required()
+                        ->in(array_keys(ErrorPage::STYLES))
+                        ->visible(fn (Get $get): bool => filled($get('image_id'))),
+                ]),
             ]),
-        ]);
+        ];
     }
 
     public static function table(Table $table): Table
@@ -98,6 +138,11 @@ class ErrorPageResource extends Resource
                     ->weight('semibold')
                     ->description(fn (ErrorPage $record) => str($record->message)->limit(90)->toString())
                     ->wrap(),
+                TextColumn::make('style')
+                    ->label('Layout')
+                    ->state(fn (ErrorPage $record): string => $record->image_id === null ? 'Words only' : str(ErrorPage::STYLES[ErrorPage::style($record->style)])->before(',')->toString())
+                    ->badge()
+                    ->color('gray'),
                 TextColumn::make('button_label')
                     ->label('Button')
                     ->placeholder('None')
@@ -113,7 +158,8 @@ class ErrorPageResource extends Resource
             ->recordActions([
                 EditAction::make()
                     ->modalHeading(fn (ErrorPage $record) => 'Edit the '.$record->status.' page: '.ErrorPage::purpose($record->status))
-                    ->modalWidth('lg')
+                    ->modalWidth('4xl')
+                    ->extraModalWindowAttributes(['class' => 'cp-error-editor'])
                     ->mutateDataUsing(fn (array $data) => [...$data, 'updated_by' => Auth::id()]),
                 Action::make('restoreDefaults')
                     ->label('Use default text')

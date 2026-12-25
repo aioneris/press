@@ -14,7 +14,7 @@ use Throwable;
  * Branded error pages for the website and member area. The admin panel,
  * Livewire and JSON clients keep Laravel's default responses, and server
  * errors keep the detailed debug page while APP_DEBUG is on. The words come
- * from Components › Error pages. Exception details are never passed to the page.
+ * from Publish › Error pages. Exception details are never passed to the page.
  */
 final class ErrorPages
 {

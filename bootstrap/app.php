@@ -48,7 +48,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->preventRequestForgery(except: [
-            'webhooks/stripe', 'webhooks/paystack',
+            'webhooks/stripe', 'webhooks/paystack', 'webhooks/mail/*',
+            // Signed, and posted by mail apps for one-click unsubscribe (RFC 8058).
+            'newsletter/unsubscribe/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
