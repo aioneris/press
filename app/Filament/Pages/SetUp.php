@@ -22,7 +22,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
-use Filament\Pages\Dashboard;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
@@ -89,7 +88,7 @@ class SetUp extends Page implements HasForms
             'email' => StarterAccounts::isStarterEmail($user->email) ? '' : $user->email,
             'email_confirmation' => StarterAccounts::isStarterEmail($user->email) ? '' : $user->email,
             'template' => 'corporate',
-            'preset' => 'clean',
+            'preset' => $this->chosenTheme() ?? ThemePresets::DEFAULT,
             'homepage' => 'template',
         ]);
     }
@@ -161,7 +160,8 @@ class SetUp extends Page implements HasForms
                                 ->options([...array_map(fn ($t) => $t->name(), $templates), 'blank' => 'Just the starter homepage'])
                                 ->descriptions([...array_map(fn ($t) => $t->description(), $templates), 'blank' => 'Keep the homepage the site came with (Publish › Pages › Home) and add your own pages.'])
                                 ->live()
-                                ->afterStateUpdated(fn ($state, callable $set) => $set('preset', isset($templates[$state]) ? $templates[$state]->preset() : 'clean'))
+                                // A theme chosen before setup stays chosen.
+                                ->afterStateUpdated(fn ($state, callable $set) => $set('preset', $this->chosenTheme() ?? (isset($templates[$state]) ? $templates[$state]->preset() : ThemePresets::DEFAULT)))
                                 ->required()
                                 ->in([...array_keys($templates), 'blank']),
                             Select::make('preset')
@@ -189,8 +189,13 @@ class SetUp extends Page implements HasForms
         $data = $this->form->getState();
         $user = $this->user();
         $templates = app(StarterTemplates::class);
+        // The chosen theme with any changes already made to it, before a template replaces the design.
+        $keepsTheme = $data['preset'] === $this->chosenTheme();
+        $theme = $keepsTheme
+            ? app(SiteDesignService::class)->draft()['theme']
+            : ['preset' => $data['preset'], ...ThemePresets::get($data['preset'])];
 
-        DB::transaction(function () use ($data, $user, $templates): void {
+        DB::transaction(function () use ($data, $user, $templates, $theme, $keepsTheme): void {
             $logo = $data['logo'] ?? null;
 
             app(UpdateSettings::class)->handle(['site' => array_filter([
@@ -226,8 +231,8 @@ class SetUp extends Page implements HasForms
                 ]);
             }
 
-            if ($template === null || $data['preset'] !== $template->preset()) {
-                $this->applyPreset($user, $data['preset']);
+            if ($template === null || $keepsTheme || $data['preset'] !== $template->preset()) {
+                $this->applyTheme($user, $theme);
             }
 
             $removed = StarterAccounts::removeUnusedMembers($user);
@@ -236,7 +241,7 @@ class SetUp extends Page implements HasForms
             app(AuditLogger::class)->record('site.setup_completed', $user, null, ['template' => $data['template'], 'preset' => $data['preset'], 'demo_members_removed' => $removed]);
         });
 
-        Notification::make()->success()->title('Your website is ready')->body('Edit anything under Website, or visit the site to see it.')->send();
+        Notification::make()->success()->title('Your website is ready')->body('Edit anything under Write and Publish, or visit the site to see it.')->send();
 
         $this->redirect(Dashboard::getUrl());
     }
@@ -259,11 +264,24 @@ class SetUp extends Page implements HasForms
             });
     }
 
-    private function applyPreset(User $user, string $preset): void
+    /**
+     * The theme the website was given before setup, or null if it still has
+     * the default one.
+     */
+    private function chosenTheme(): ?string
+    {
+        $preset = (string) (app(SiteDesignService::class)->draft()['theme']['preset'] ?? '');
+
+        return $preset !== ThemePresets::DEFAULT && array_key_exists($preset, ThemePresets::names()) ? $preset : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $theme
+     */
+    private function applyTheme(User $user, array $theme): void
     {
         $designs = app(SiteDesignService::class);
-        $draft = $designs->draft();
-        $draft['theme'] = ['preset' => $preset, ...ThemePresets::get($preset)];
+        $draft = [...$designs->draft(), 'theme' => $theme];
 
         $designs->saveDraft($user, $draft, $designs->state()->lock_version, 'edited');
         $designs->publish($user, $designs->state()->lock_version);
