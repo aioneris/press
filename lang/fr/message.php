@@ -99,7 +99,7 @@ return [
     'paystack_secret_key' => 'Clé secrète',
     'webhook_url_helper' => 'URL du webhook : :url',
     'blog_toggle_helper' => 'Articles, catégories, étiquettes et pages du blog.',
-    'newsletter_toggle_helper' => 'Formulaires d\'inscription à la newsletter sur le site.',
+    'newsletter_toggle_helper' => 'Formulaires d\'inscription à la newsletter sur le site, et envoi des newsletters aux abonnés.',
     'contact_forms_toggle_helper' => 'Formulaires de contact sur les pages du site.',
     'public_search_toggle_helper' => 'Permet aux visiteurs de chercher sur le site.',
     'dark_mode_toggle_helper' => 'Les visiteurs peuvent passer le site en thème sombre.',
@@ -180,7 +180,7 @@ return [
 
     // Titres
     'configuration_group' => 'Configuration',
-    'system_group' => 'Système',
+    'system_group' => 'Paramètres',
     'site_settings_title' => 'Paramètres du Site',
 
     // Website

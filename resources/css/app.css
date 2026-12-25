@@ -288,6 +288,28 @@
     }
 }
 
+/* Keep room for the error message and return link on short screens. */
+@media (max-height: 640px) {
+    [data-view='error'] .site-footer .max-w-site {
+        padding-block: 0.5rem;
+    }
+}
+
+@media (max-height: 430px) {
+    [data-view='error'] #main > div {
+        padding-block: 0.375rem;
+        row-gap: 0.375rem;
+    }
+
+    [data-view='error'] #main :is(h1, h1 + p) {
+        margin-top: 0.25rem;
+    }
+
+    [data-view='error'] .site-footer .max-w-site {
+        padding-block: 0.25rem;
+    }
+}
+
 /* Rich text on the public website follows the site theme tokens. */
 .site-prose {
     --tw-prose-body: var(--site-text);
