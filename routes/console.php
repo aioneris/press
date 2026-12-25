@@ -7,6 +7,7 @@ use App\Services\Analytics\AnalyticsReport;
 use App\Services\Automations\Automations;
 use App\Services\Billing\WebhookService;
 use App\Services\Comments\Comments;
+use App\Services\Newsletter\Newsletters;
 use App\Services\Operations\HealthChecks;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -25,6 +26,8 @@ Artisan::command('billing:webhooks:retry {--max-retries=3}', function (WebhookSe
 Schedule::command('billing:webhooks:retry')->everyFiveMinutes()->withoutOverlapping();
 
 Schedule::command('content:publish-scheduled')->everyMinute()->withoutOverlapping()->onOneServer();
+// Newsletters whose time has come.
+Schedule::call(fn () => app(Newsletters::class)->startDue())->everyMinute()->name('newsletter:start-due')->withoutOverlapping(5)->onOneServer();
 // Apps: automations that are due, and what the queue missed. The lock ends by itself if a run is cut short.
 Schedule::command('app:automations')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::call(fn () => app(Automations::class)->prune())->dailyAt('04:45')->name('app:prune-automations')->onOneServer();
@@ -43,7 +46,7 @@ Artisan::command('analytics:prune', function (AnalyticsReport $report) {
 
 Schedule::command('analytics:prune')->daily()->onOneServer();
 
-// Website exports are kept for a week (System > Import and export).
+// Website exports are kept for a week (Settings > Import and export).
 Schedule::call(fn () => ExportWebsite::prune())->dailyAt('04:00')->name('cms:prune-exports')->onOneServer();
 
 // Members' account activity is kept for 90 days.
