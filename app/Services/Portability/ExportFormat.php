@@ -22,6 +22,8 @@ use App\Services\Website\Homepage;
  * App roles, automations (which arrive switched off) and the access rules of collections travel too, but never the
  * members, their records or the files in those.
  *
+ * Subscription plans and prices are in it only when they were chosen (PlanTransfer).
+ *
  * It is a copy of website content, not a backup of the application:
  * accounts, passwords, API keys, payment settings, form submissions,
  * commenters' email and IP addresses,
@@ -46,6 +48,9 @@ final class ExportFormat
      * to everyone what was meant for some.
      */
     public const VERSION_WITH_APPS = 3;
+
+    /** Files with subscription plans and prices, which an older Press would leave out without saying so. */
+    public const VERSION_WITH_PRICING = 4;
 
     public const MANIFEST = 'manifest.json';
 

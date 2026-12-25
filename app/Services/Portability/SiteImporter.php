@@ -17,6 +17,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\ReusableSection;
 use App\Models\Setting;
+use App\Models\SubscriptionPlan;
 use App\Models\Tag;
 use App\Models\ThemePreset;
 use App\Models\User;
@@ -42,6 +43,7 @@ use App\Services\Website\PublicCache;
 use App\Support\Features;
 use App\Support\SiteLanguages;
 use DateTimeZone;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -104,11 +106,12 @@ final class SiteImporter
         private readonly ThemePresetLibrary $presets,
         private readonly MediaUploader $uploader,
         private readonly AuditLogger $audit,
+        private readonly PlanTransfer $plans,
     ) {}
 
     /**
-     * @param  array{dry_run?: bool, conflicts?: string, design?: bool, custom_css?: bool, settings?: bool}  $options
-     * @return array{ok: bool, dry_run: bool, created: array<string, int>, reused: array<string, int>, renamed: array<string, string>, updated: list<string>, unchanged: list<string>, skipped: list<string>, warnings: list<string>, errors: list<string>}
+     * @param  array{dry_run?: bool, conflicts?: string, design?: bool, custom_css?: bool, settings?: bool, pricing?: bool}  $options
+     * @return array{ok: bool, dry_run: bool, pricing: list<string>, created: array<string, int>, reused: array<string, int>, renamed: array<string, string>, updated: list<string>, unchanged: list<string>, skipped: list<string>, warnings: list<string>, errors: list<string>}
      *
      * @throws ImportException when the file is not a readable export
      */
@@ -122,7 +125,12 @@ final class SiteImporter
             'design' => (bool) ($options['design'] ?? false),
             'custom_css' => (bool) ($options['custom_css'] ?? false),
             'settings' => (bool) ($options['settings'] ?? false),
+            'pricing' => (bool) ($options['pricing'] ?? false),
         ];
+
+        if ($options['pricing'] && ! PlanTransfer::allowed($actor)) {
+            throw new AuthorizationException('You may not change subscription plans.');
+        }
 
         $archive = ExportArchive::open($path);
         $this->createdPosts = [];
@@ -134,6 +142,8 @@ final class SiteImporter
             'ok' => true, 'dry_run' => $options['dry_run'],
             'created' => ['pages' => 0, 'posts' => 0, 'sections' => 0, 'forms' => 0, 'media' => 0, 'categories' => 0, 'tags' => 0, 'theme_presets' => 0, 'comments' => 0, 'app_roles' => 0, 'collections' => 0, 'entries' => 0, 'automations' => 0],
             'reused' => ['media' => 0, 'categories' => 0, 'tags' => 0, 'forms' => 0, 'app_roles' => 0, 'collections' => 0, 'automations' => 0],
+            // Plans and prices that are added or changed, in words.
+            'pricing' => [],
             'renamed' => [], 'updated' => [], 'unchanged' => [], 'skipped' => [], 'warnings' => [], 'errors' => [],
         ];
 
@@ -170,6 +180,7 @@ final class SiteImporter
                 'design' => $options['design'],
                 'custom_css' => $options['custom_css'],
                 'settings' => $options['settings'],
+                'pricing' => $this->report['pricing'],
             ]);
         }
 
@@ -177,7 +188,7 @@ final class SiteImporter
     }
 
     /**
-     * @param  array{dry_run: bool, conflicts: string, design: bool, custom_css: bool, settings: bool}  $options
+     * @param  array{dry_run: bool, conflicts: string, design: bool, custom_css: bool, settings: bool, pricing: bool}  $options
      * @param  list<Media>  $stored
      */
     private function run(User $actor, ExportArchive $archive, array $options, array &$stored): void
@@ -270,8 +281,61 @@ final class SiteImporter
             }
         }
 
+        if (isset($content['pricing']) && ! $options['pricing']) {
+            $this->context = 'Not imported';
+            $this->warn('the file also has subscription plans and prices. Turn on “Update plans and prices” to use them.');
+        }
+
         if ($options['settings']) {
             $this->importSettings($content['settings']);
+        }
+
+        if ($options['pricing']) {
+            $this->importPricing($content['pricing'] ?? null);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $pricing
+     */
+    private function importPricing(?array $pricing): void
+    {
+        $this->context = 'Plans and prices';
+
+        if ($pricing === null) {
+            $this->warn('the file has none.');
+
+            return;
+        }
+
+        if (($problem = $this->plans->whyNot($pricing)) !== null) {
+            $this->report['errors'][] = $this->context.': '.$problem;
+
+            return;
+        }
+
+        // The recommended one last, as there can only be one.
+        foreach (collect($pricing['plans'])->sortBy('is_most_popular') as $item) {
+            $this->context = 'Plan “'.$item['name'].'”';
+            $this->attempt(function () use ($item, $pricing): void {
+                ['new' => $new, 'changes' => $changes] = $this->plans->put($item, $pricing['currency']);
+
+                if ($new) {
+                    $this->report['pricing'][] = $item['name'].': new';
+                } elseif ($changes !== []) {
+                    $this->report['pricing'][] = $item['name'].': '.implode(', ', $changes);
+                } else {
+                    $this->report['unchanged'][] = $this->context;
+                }
+            });
+        }
+
+        $this->context = 'Plans and prices';
+
+        $others = SubscriptionPlan::query()->whereNotIn('slug', array_column($pricing['plans'], 'slug'))->orderBy('sort_order')->pluck('name');
+
+        if ($others->isNotEmpty()) {
+            $this->warn('these plans are not in the file and stay as they are: '.$others->take(10)->implode(', ').($others->count() > 10 ? ' and '.($others->count() - 10).' more' : '').'.');
         }
     }
 
@@ -592,7 +656,7 @@ final class SiteImporter
 
         if ($this->report['created']['automations'] > 0) {
             $this->context = null;
-            $this->warn('Automations are switched off until you switch them on, under App › Automations.');
+            $this->warn('Automations are switched off until you switch them on, under Apps › Automations.');
         }
     }
 
@@ -1092,7 +1156,7 @@ final class SiteImporter
     }
 
     /**
-     * Plans never travel with an export, so pricing tables keep the plans
+     * Plans have other IDs on every website, so pricing tables keep the plans
      * chosen here: first table to first table, while there are as many.
      *
      * @param  array<array-key, mixed>  $imported  as in the file
@@ -1106,7 +1170,7 @@ final class SiteImporter
 
         if (count($chosen) !== count($this->planChoices($imported))) {
             if (array_filter([...$chosen, ...$this->planChoices($imported)]) !== []) {
-                $this->warn('Choose the plans its pricing tables show: plans are never exported, so they show all of them.');
+                $this->warn('Choose the plans its pricing tables show: which ones is not exported, so they show all of them.');
             }
 
             return $input;
@@ -1478,7 +1542,7 @@ final class SiteImporter
     private function deleteFiles(array $stored): void
     {
         foreach ($stored as $media) {
-            Storage::disk($media->disk)->delete($media->path);
+            Storage::disk($media->disk)->delete($media->filePaths());
         }
     }
 }

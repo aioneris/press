@@ -21,7 +21,8 @@ class ImportWebsiteCommand extends Command
         {--overwrite : Replace pages and posts whose address is taken; what they had stays in their history}
         {--design : Replace the design}
         {--custom-css : With --design, replace the website’s custom CSS too}
-        {--settings : Replace public settings}';
+        {--settings : Replace public settings}
+        {--plans : Update subscription plans and prices}';
 
     protected $description = 'Import a Press by C export file (use --dry-run first)';
 
@@ -52,6 +53,7 @@ class ImportWebsiteCommand extends Command
                 'design' => (bool) $this->option('design'),
                 'custom_css' => (bool) $this->option('custom-css'),
                 'settings' => (bool) $this->option('settings'),
+                'pricing' => (bool) $this->option('plans'),
             ]);
         } catch (ImportException $e) {
             foreach ($e->errors as $error) {
@@ -70,6 +72,10 @@ class ImportWebsiteCommand extends Command
 
         foreach ($report['updated'] as $line) {
             $this->line(($report['dry_run'] ? '  Would replace: ' : '  Replaced: ').$line);
+        }
+
+        foreach ($report['pricing'] as $line) {
+            $this->line(($report['dry_run'] ? '  Would update: ' : '  Updated: ').$line);
         }
 
         if ($report['unchanged'] !== []) {

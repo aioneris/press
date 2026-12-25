@@ -167,7 +167,7 @@ final class ExportArchive
             throw new ImportException(['The export does not say which format version it uses.']);
         }
 
-        if ($version > ExportFormat::VERSION_WITH_APPS) {
+        if ($version > ExportFormat::VERSION_WITH_PRICING) {
             throw new ImportException(["This export was made by a newer version of Press by C (format {$version}). Update this website, then import it again."]);
         }
     }
@@ -267,6 +267,7 @@ final class ExportArchive
             'theme_presets' => ['present', 'array', 'list'],
             'theme_presets.*.name' => ['required', 'string', 'max:60'],
             'theme_presets.*.theme' => ['required', 'array'],
+            ...PlanTransfer::rules(),
             'design' => ['present', 'array'],
             'design.published' => ['nullable', 'array'],
             'design.draft' => ['nullable', 'array'],
