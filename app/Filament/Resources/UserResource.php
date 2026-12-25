@@ -306,14 +306,13 @@ class UserResource extends Resource implements HasShieldPermissions
                     ->size(14)
                     ->icon('heroicon-o-user')
                     ->color('danger')
-                    ->tooltip('User Impersonation: you cant return to admin panel')
+                    ->tooltip('Sign in as this user')
                     ->action(function ($record) {
                         abort_unless(static::canImpersonateRecord($record), 403);
 
                         abort_unless(Impersonation::enter(auth()->user(), $record), 403);
-                        session()->put('impersonator_id', auth()->id());
 
-                        return redirect('/'); // or your intended redirect path after impersonation
+                        return redirect('/');
                     })
                     ->authorize(fn (User $record) => static::canImpersonateRecord($record))
                     ->visible(fn (User $record) => static::canImpersonateRecord($record)),

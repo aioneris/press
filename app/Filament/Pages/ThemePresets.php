@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminGroups;
 use App\Models\User;
 use App\Services\Content\Exceptions\ContentConflictException;
 use App\Services\Design\DesignDocument;
@@ -29,7 +30,7 @@ class ThemePresets extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-swatch';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::PUBLISH;
 
     /** Shown under Design in the menu, only while Design or one of its pages is open. */
     protected static ?string $navigationParentItem = 'Design';

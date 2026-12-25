@@ -75,10 +75,10 @@ class RolePermissions
             ],
             'website' => [
                 'label' => 'Website',
-                'help' => 'Design, sections, forms, redirects, categories and comments.',
+                'help' => 'Design, sections, forms, newsletters, redirects, categories and comments.',
                 'icon' => 'heroicon-o-globe-alt',
                 'color' => 'warning',
-                'permissions' => self::cms(['manage_design', 'manage_sections', 'manage_forms', 'manage_redirects', 'manage_taxonomy', 'moderate_comments']),
+                'permissions' => self::cms(['manage_design', 'manage_sections', 'manage_forms', 'send_newsletters', 'manage_redirects', 'manage_taxonomy', 'moderate_comments']),
             ],
             'users' => [
                 'label' => 'Users',

@@ -364,7 +364,7 @@ class SiteSettings extends Page implements HasForms
                                 ]),
                             Section::make('Newsletter')
                                 ->icon('heroicon-o-at-symbol')
-                                ->description('Sign-ups from newsletter forms, listed under Components › Subscribers.')
+                                ->description('Sign-ups from newsletter forms, listed under Grow › Subscribers.')
                                 ->collapsible()
                                 ->collapsed()
                                 ->schema([
