@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Comments\CommentTable;
 use App\Filament\Resources\CommentResource\Pages;
 use App\Models\Comment;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
- * Comments on blog posts, shown under Posts in the menu. Moderators approve,
+ * Comments on blog posts, under Grow in the menu. Moderators approve,
  * reply, mark spam and trash them; nobody adds comments from here.
  */
 class CommentResource extends Resource
@@ -20,10 +21,7 @@ class CommentResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-left-right';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
-
-    /** Shown under Posts in the menu, while Posts or Comments is open. */
-    protected static ?string $navigationParentItem = 'Posts';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::GROW;
 
     protected static ?int $navigationSort = 2;
 

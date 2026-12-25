@@ -90,6 +90,8 @@ final class BlockForm
             $blocks[] = Block::make($type->type())
                 ->label(fn (?array $state) => $this->summary($type, $state))
                 ->icon($type->icon())
+                // Not offered under "Add block", but still known to pages that have one.
+                ->maxItems($this->offered($type->type()) ? null : 0)
                 ->schema([
                     Hidden::make(self::ID_FIELD),
                     ...$this->fields($type),
@@ -108,6 +110,20 @@ final class BlockForm
             ->reorderableWithButtons()
             ->addActionLabel('Add block')
             ->columnSpanFull();
+    }
+
+    /**
+     * Whether "Add block" offers the block. Blocks of apps and of collections
+     * are offered only once those are switched on (publishing first), so a
+     * publication's list holds what it can use.
+     */
+    private function offered(string $type): bool
+    {
+        return match (true) {
+            str_starts_with($type, 'record_') => Features::apps(),
+            in_array($type, ['collection_list', 'entry_fields'], true) => Features::module('collections'),
+            default => true,
+        };
     }
 
     /**
@@ -552,7 +568,7 @@ final class BlockForm
                     ])->all())
                     ->required()
                     ->searchable()
-                    ->helperText(new HtmlString('Build forms under <a class="underline" href="'.e(FormResource::getUrl()).'">Components › Forms</a>.')),
+                    ->helperText(new HtmlString('Build forms under <a class="underline" href="'.e(FormResource::getUrl()).'">Grow › Forms</a>.')),
                 TextInput::make('heading')->maxLength(160),
                 Textarea::make('intro')->maxLength(500)->rows(2),
             ],
@@ -564,7 +580,7 @@ final class BlockForm
                     ])->all())
                     ->required()
                     ->searchable()
-                    ->helperText(new HtmlString('Edit it under <a class="underline" href="'.e(ReusableSectionResource::getUrl()).'">Components › Reusable sections</a>. To change it only here, use Detach in this block\'s menu.')),
+                    ->helperText(new HtmlString('Edit it under <a class="underline" href="'.e(ReusableSectionResource::getUrl()).'">Publish › Reusable sections</a>. To change it only here, use Detach in this block\'s menu.')),
             ],
             'spacer' => [
                 Grid::make(2)->schema([

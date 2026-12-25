@@ -20,6 +20,7 @@ export default function LogosBlock({ block, nested }: BlockProps<'logos'>) {
                     const image = (
                         <SiteImage
                             image={{ ...logo.image, alt: logo.url ? '' : logo.name }}
+                            sizes="10rem"
                             className={cn(
                                 'mx-auto h-10 w-auto max-w-40 object-contain md:h-12',
                                 grayscale && 'opacity-70 grayscale transition hover:opacity-100 hover:grayscale-0',

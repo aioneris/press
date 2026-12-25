@@ -36,7 +36,8 @@ it('matches Filament’s own sidebar group view apart from the menu colour chang
 it('gives every menu group an icon so it can open as a flyout', function () {
     $groups = Filament::getPanel('admin')->getNavigationGroups();
 
-    expect($groups)->toHaveCount(6);
+    // Write, Publish, Grow, Earn, Apps and Settings (publishing first).
+    expect(array_map(fn ($group) => $group->getLabel(), $groups))->toBe(['Write', 'Publish', 'Grow', 'Earn', 'Apps', 'Settings']);
 
     foreach ($groups as $group) {
         expect($group->getIcon())->not->toBeNull();

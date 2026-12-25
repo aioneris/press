@@ -50,11 +50,11 @@ final class BlogTemplate extends StarterTemplate
         return [
             'features' => ['features.blog' => true, 'features.newsletter' => true, 'features.contact_forms' => true],
             'media' => [
-                'cover1' => ['file' => 'slow-mornings.jpg', 'alt' => 'Abstract artwork in warm orange tones', 'colors' => ['#9a3412', '#fbbf24'], 'shape' => 'waves'],
-                'cover2' => ['file' => 'city-walks.jpg', 'alt' => 'Abstract artwork in deep green tones', 'colors' => ['#14532d', '#84cc16'], 'shape' => 'blocks'],
-                'cover3' => ['file' => 'reading-list.jpg', 'alt' => 'Abstract artwork in plum tones', 'colors' => ['#581c87', '#f472b6'], 'shape' => 'circles'],
-                'cover4' => ['file' => 'kitchen-notes.jpg', 'alt' => 'Abstract artwork in red tones', 'colors' => ['#7f1d1d', '#fb923c'], 'shape' => 'circles'],
-                'cover5' => ['file' => 'small-tools.jpg', 'alt' => 'Abstract artwork in slate tones', 'colors' => ['#1e293b', '#94a3b8'], 'shape' => 'blocks'],
+                'cover1' => ['file' => 'slow-mornings.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#9a3412', '#fbbf24'], 'shape' => 'waves'],
+                'cover2' => ['file' => 'city-walks.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#14532d', '#84cc16'], 'shape' => 'blocks'],
+                'cover3' => ['file' => 'reading-list.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#581c87', '#f472b6'], 'shape' => 'circles'],
+                'cover4' => ['file' => 'kitchen-notes.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#7f1d1d', '#fb923c'], 'shape' => 'circles'],
+                'cover5' => ['file' => 'small-tools.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#1e293b', '#94a3b8'], 'shape' => 'blocks'],
             ],
             'forms' => [
                 'newsletter' => ['name' => 'Newsletter', 'kind' => 'newsletter', 'success_message' => 'Thanks for subscribing. Check your inbox to confirm.'],

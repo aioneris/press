@@ -98,7 +98,7 @@ return [
     'paystack_secret_key' => 'Secret key',
     'webhook_url_helper' => 'Webhook URL: :url',
     'blog_toggle_helper' => 'Posts, categories, tags and the blog pages.',
-    'newsletter_toggle_helper' => 'Newsletter sign-up forms on the website.',
+    'newsletter_toggle_helper' => 'Newsletter sign-up forms on the website, and sending newsletters to subscribers.',
     'contact_forms_toggle_helper' => 'Contact forms on website pages.',
     'public_search_toggle_helper' => 'Lets visitors search the website.',
     'dark_mode_toggle_helper' => 'Visitors can switch the website to a dark theme.',
@@ -179,7 +179,7 @@ return [
 
     // Titles
     'configuration_group' => 'Configuration',
-    'system_group' => 'System',
+    'system_group' => 'Settings',
     'site_settings_title' => 'Site Settings',
 
     // Website

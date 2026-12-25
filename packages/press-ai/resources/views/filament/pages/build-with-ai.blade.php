@@ -67,8 +67,8 @@
                             @endforeach
                         </ul>
                         <p class="text-gray-500 dark:text-gray-400">
-                            {{ $latest->publish ? 'Published.' : 'Saved as drafts: review and publish them under Website › Pages.' }}
-                            The design is under Website › Design.
+                            {{ $latest->publish ? 'Published.' : 'Saved as drafts: review and publish them under Publish › Pages.' }}
+                            The design is under Publish › Design.
                         </p>
                     @endif
                 </div>

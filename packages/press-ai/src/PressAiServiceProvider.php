@@ -13,7 +13,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * Build a website with AI, using the site owner's own provider and key
- * (or a model they run themselves). Adds Website › Build with AI to the
+ * (or a model they run themselves). Adds Publish › Build with AI to the
  * admin, and the press-ai:check and press-ai:build commands.
  */
 class PressAiServiceProvider extends ServiceProvider
@@ -39,7 +39,7 @@ class PressAiServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // The connection saved under Website › Build with AI, over .env.
+        // The connection saved under Publish › Build with AI, over .env.
         Connection::flush();
         Connection::apply();
 

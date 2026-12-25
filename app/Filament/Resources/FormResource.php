@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Pages\SiteSettings;
 use App\Filament\Resources\FormResource\Pages;
 use App\Models\Form;
@@ -39,7 +40,7 @@ class FormResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Components';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::GROW;
 
     protected static ?int $navigationSort = 3;
 

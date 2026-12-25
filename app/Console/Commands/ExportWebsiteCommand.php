@@ -20,6 +20,7 @@ class ExportWebsiteCommand extends Command
         {--pages= : Only these pages, by address and separated by commas: privacy,terms or docs/* or * for every page}
         {--design : Only the design, or the design with the pages of --pages}
         {--settings : Only the public settings, or those with the pages of --pages}
+        {--plans : Only subscription plans and prices, or those with the pages of --pages}
         {--without-media : Leave the media files out}';
 
     protected $description = 'Export pages, posts, media and design to a file another Press by C website can import';
@@ -42,7 +43,7 @@ class ExportWebsiteCommand extends Command
             return self::FAILURE;
         }
 
-        $parts = ['design' => (bool) $this->option('design'), 'settings' => (bool) $this->option('settings')];
+        $parts = ['design' => (bool) $this->option('design'), 'settings' => (bool) $this->option('settings'), 'pricing' => (bool) $this->option('plans')];
         $only = in_array(true, $parts, true) ? $parts : null;
 
         if (filled($this->option('pages'))) {

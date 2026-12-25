@@ -17,7 +17,11 @@ export default function TeamBlock({ block, nested }: BlockProps<'team'>) {
                 {members.map((member, index) => (
                     <li key={index} className={cn('flex flex-col', centered && 'items-center')}>
                         {member.image ? (
-                            <SiteImage image={{ ...member.image, alt: '' }} className="rounded-site aspect-square w-full max-w-72 object-cover" />
+                            <SiteImage
+                                image={{ ...member.image, alt: '' }}
+                                sizes="18rem"
+                                className="rounded-site aspect-square w-full max-w-72 object-cover"
+                            />
                         ) : (
                             <span
                                 className="rounded-site bg-site-primary/10 text-site-primary font-site-heading flex aspect-square w-full max-w-72 items-center justify-center text-5xl font-semibold"

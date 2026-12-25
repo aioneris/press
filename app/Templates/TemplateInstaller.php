@@ -118,7 +118,7 @@ final class TemplateInstaller
             });
         } catch (Throwable $e) {
             foreach ($stored as $media) {
-                Storage::disk($media->disk)->delete($media->path);
+                Storage::disk($media->disk)->delete($media->filePaths());
             }
 
             throw $e;
@@ -373,6 +373,10 @@ final class TemplateInstaller
             return $refs[$match[1]][$match[2]] ?? null;
         }
 
+        if (str_contains($value, '{site:name}')) {
+            $value = str_replace('{site:name}', (string) Setting::getValue('site.name', config('app.name')), $value);
+        }
+
         return preg_replace_callback('/\{(page|post):([a-z0-9_-]+)\}/', function (array $match) use ($slugs): string {
             $slug = $slugs[$match[1]][$match[2]] ?? null;
 
@@ -401,7 +405,8 @@ final class TemplateInstaller
     {
         $id = $class::query()
             ->where(fn ($q) => $q->where('published_slug', $slug)->orWhere('draft_slug', $slug))
-            ->orderByRaw('published_slug = ? desc', [$slug])
+            // Spelled out, as PostgreSQL puts the NULL of a draft-only item first in a descending order.
+            ->orderByRaw('CASE WHEN published_slug = ? THEN 0 WHEN published_slug IS NULL THEN 2 ELSE 1 END', [$slug])
             ->value('id');
 
         return $id === null ? null : (int) $id;

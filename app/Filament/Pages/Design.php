@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminGroups;
 use App\Models\Category;
 use App\Models\DesignPreviewToken;
 use App\Models\DesignVersion;
@@ -60,10 +61,10 @@ class Design extends Page implements HasForms
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-paint-brush';
 
-    /** The last item in the Website group. */
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
+    /** In Publish, after Pages. */
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::PUBLISH;
 
-    protected static ?int $navigationSort = 99;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $slug = 'design';
 

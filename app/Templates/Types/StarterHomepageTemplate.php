@@ -8,7 +8,7 @@ use App\Templates\StarterTemplate;
  * The homepage every new site starts with: a general-purpose page built from
  * ordinary blocks, so it can be edited, rearranged or replaced like any other
  * page. Installed with the site (see StarterHomepage) and available again
- * from Website › Templates.
+ * from Publish › Website type.
  */
 final class StarterHomepageTemplate extends StarterTemplate
 {
@@ -41,8 +41,8 @@ final class StarterHomepageTemplate extends StarterTemplate
     {
         return [
             'media' => [
-                'hero' => ['file' => 'welcome.jpg', 'alt' => 'Abstract artwork in blue and violet tones', 'colors' => ['#312e81', '#60a5fa'], 'shape' => 'blocks'],
-                'about' => ['file' => 'about-us.jpg', 'alt' => 'Abstract artwork in violet tones', 'colors' => ['#4c1d95', '#c4b5fd'], 'shape' => 'waves'],
+                'hero' => ['file' => 'welcome.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#312e81', '#60a5fa'], 'shape' => 'blocks'],
+                'about' => ['file' => 'about-us.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#4c1d95', '#c4b5fd'], 'shape' => 'waves'],
             ],
             'forms' => [],
             'posts' => [],
@@ -57,7 +57,7 @@ final class StarterHomepageTemplate extends StarterTemplate
                         ['type' => 'hero', 'data' => [
                             'variant' => 'split',
                             'heading' => 'A home for everything you are building',
-                            'subheading' => 'A flexible website for businesses, portfolios, products and personal brands. Edit this page under Website › Pages to make it yours.',
+                            'subheading' => 'A flexible website for businesses, portfolios, products and personal brands. Edit this page under Publish › Pages to make it yours.',
                             'image_id' => '@media:hero',
                             'buttons' => [
                                 ['label' => 'Get started', 'url' => '/register', 'style' => 'primary'],
@@ -71,7 +71,7 @@ final class StarterHomepageTemplate extends StarterTemplate
                         ]], 'settings' => ['background' => 'muted', 'alignment' => 'center', 'padding' => 'md']],
                         ['type' => 'image_text', 'data' => [
                             'media_id' => '@media:about',
-                            'alt' => 'Abstract artwork in violet tones',
+                            'alt' => 'Abstract artwork',
                             'image_position' => 'right',
                             'eyebrow' => 'About',
                             'heading' => 'Who we are',

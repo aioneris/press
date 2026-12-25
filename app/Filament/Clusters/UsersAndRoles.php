@@ -7,7 +7,7 @@ use Filament\Clusters\Cluster;
 use Filament\Pages\Enums\SubNavigationPosition;
 
 /**
- * System › Users and roles: accounts and what each role may do, behind one
+ * Settings › Users and roles: accounts and what each role may do, behind one
  * menu item with a narrow side menu.
  */
 class UsersAndRoles extends Cluster

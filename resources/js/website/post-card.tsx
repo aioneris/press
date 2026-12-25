@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import type { PostSummary } from '@/types/website';
 import { Link } from '@inertiajs/react';
-import { SiteImage } from './image';
+import { GRID_SIZES, LIST_SIZES, SiteImage } from './image';
 import { FOCUS_RING } from './links';
 
 export function formatDate(iso: string | null, timeZone = 'UTC'): string {
@@ -38,6 +38,7 @@ export default function PostCard({ post, layout = 'grid', timeZone }: { post: Po
             {post.featured_image && (
                 <SiteImage
                     image={{ ...post.featured_image, alt: '' }}
+                    sizes={layout === 'grid' ? GRID_SIZES : LIST_SIZES}
                     className={cn('rounded-site aspect-[16/10] object-cover', layout === 'grid' ? 'w-full' : 'w-full sm:w-64 sm:shrink-0')}
                 />
             )}

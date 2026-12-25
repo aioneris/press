@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\EntryFieldType;
+use App\Filament\AdminGroups;
 use App\Filament\Resources\ContentCollectionResource\AppSettingsForm;
 use App\Filament\Resources\ContentCollectionResource\Pages;
 use App\Models\ContentCollection;
@@ -36,10 +37,10 @@ class ContentCollectionResource extends Resource
 
     protected static ?string $slug = 'collections';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Collections';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::WRITE;
 
     // After the collections themselves.
-    protected static ?int $navigationSort = 1000;
+    protected static ?int $navigationSort = 90;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
 

@@ -5,7 +5,7 @@ import { usePage } from '@inertiajs/react';
 /**
  * Shown at "/" only when the site has no homepage: the starter page was
  * deleted or unpublished and no other page was chosen. The homepage itself
- * is always an ordinary page, edited under Website › Pages.
+ * is always an ordinary page, edited under Publish › Pages.
  */
 export default function NoHomepage() {
     const { auth, site } = usePage<SharedData>().props;

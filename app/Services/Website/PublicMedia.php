@@ -50,7 +50,7 @@ class PublicMedia
      * Public image contract, or null when the image is missing or private.
      *
      * @param  bool  $waiting  Also one that waits for approval: the viewer may see the draft it is in.
-     * @return array{id: int, url: string, alt: string, width: int|null, height: int|null}|null
+     * @return array{id: int, url: string, srcset: string|null, alt: string, width: int|null, height: int|null}|null
      */
     public function image(mixed $id, ?string $alt = null, bool $waiting = false): ?array
     {
@@ -63,6 +63,8 @@ class PublicMedia
         return [
             'id' => $media->id,
             'url' => $media->url(),
+            // Smaller copies for smaller screens, when it has them.
+            'srcset' => $media->srcset(),
             'alt' => (string) ($alt ?? $media->alt_text ?? ''),
             'width' => $media->width,
             'height' => $media->height,

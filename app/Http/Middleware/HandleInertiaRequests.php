@@ -108,11 +108,13 @@ class HandleInertiaRequests extends Middleware
             'appNotice' => fn () => session('app_notice'),
             // Messages of the website's app the member has not read, for the header.
             'unreadMessages' => fn () => $request->user() !== null && self::isWebsitePage($request) && Features::apps() ? AppNotification::unread($request->user()) : 0,
-            // Route list for ziggy's route() during server-side rendering.
-            'ziggy' => fn () => [
+            // Route list for ziggy's route() during server-side rendering, which only
+            // renders full page loads. The browser has it from @routes already, so a
+            // visit within the site (an Inertia request) is sent without it.
+            ...($request->header('X-Inertia') ? [] : ['ziggy' => fn () => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),
-            ],
+            ]]),
         ];
     }
 

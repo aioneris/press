@@ -84,6 +84,7 @@
     
                     @foreach ([
                         'errors' => ['Problems to fix', 'danger'],
+                        'pricing' => [$report['dry_run'] ? 'Plans and prices that will change' : 'Plans and prices that changed', 'warning'],
                         'updated' => [$report['dry_run'] ? 'Will be replaced' : 'Replaced', 'warning'],
                         'unchanged' => ['Already the same, left as they are', 'gray'],
                         'renamed' => ['New addresses', 'warning'],
@@ -91,7 +92,7 @@
                         'warnings' => ['Good to know', 'warning'],
                     ] as $key => [$heading, $tone])
                         @if (! empty($report[$key]))
-                            <details class="cp-report-group" data-tone="{{ $tone }}" @if ($key === 'errors') open @endif>
+                            <details class="cp-report-group" data-tone="{{ $tone }}" @if (in_array($key, ['errors', 'pricing'], true)) open @endif>
                                 <summary>{{ $heading }} ({{ count($report[$key]) }})</summary>
                                 <ul>
                                     @foreach ($report[$key] as $from => $line)

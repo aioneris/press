@@ -6,6 +6,7 @@ use App\Events\Newsletter\NewsletterSubscribed;
 use App\Events\Newsletter\NewsletterUnsubscribed;
 use App\Models\Form;
 use App\Models\NewsletterSubscriber;
+use App\Models\NewsletterSuppression;
 use App\Models\Setting;
 use App\Notifications\ConfirmNewsletterSubscription;
 use Illuminate\Support\Facades\Log;
@@ -17,7 +18,8 @@ use Throwable;
  * Newsletter sign-ups. With double opt-in (the default) a new address gets
  * a confirmation email and only counts as subscribed once the link is
  * clicked. One record per address, so signing up twice changes nothing.
- * Sending newsletters is left to a provider (see the Newsletter events).
+ * Newsletters go out with Newsletters; the Newsletter events let other
+ * services follow the list too.
  */
 class NewsletterSubscriptions
 {
@@ -74,6 +76,8 @@ class NewsletterSubscriptions
         }
 
         $subscriber->forceFill(['status' => NewsletterSubscriber::SUBSCRIBED, 'confirmed_at' => now(), 'unsubscribed_at' => null])->save();
+        // The confirmation email arrived and was clicked: the address works, and its owner wants newsletters again.
+        NewsletterSuppression::query()->where('email', $subscriber->email)->delete();
         NewsletterSubscribed::dispatch($subscriber);
     }
 

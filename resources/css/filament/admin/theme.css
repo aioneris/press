@@ -31,88 +31,100 @@
     }
 }
 
-/* Compact navigation: smaller labels and icons, tighter rows. */
+/* Admin navigation. The same group icons anchor the full menu and the compact rail. */
+.fi-sidebar {
+    max-width: 100vw;
+}
+
 .fi-sidebar-nav {
-    @apply gap-y-4 px-4 py-6;
+    @apply gap-y-4 px-3 py-4;
+    scrollbar-width: thin;
+    scrollbar-gutter: auto;
+    scrollbar-color: var(--color-slate-300) transparent;
+}
+
+.dark .fi-sidebar-nav {
+    scrollbar-color: var(--color-slate-700) transparent;
 }
 
 .fi-sidebar-nav-groups {
-    @apply gap-y-4;
+    @apply mx-0 gap-y-0.5;
 }
 
-.fi-sidebar-group-btn {
-    @apply px-2.5 py-1.5;
+.fi-sidebar-nav-groups > .fi-sidebar-group:first-child:not(:has(.fi-sidebar-group-btn)) {
+    @apply mb-2 border-b border-slate-200 pb-3 dark:border-white/10;
 }
 
-.fi-sidebar-group-label {
-    @apply text-[0.6875rem] leading-5 font-semibold tracking-[0.08em] text-slate-500 uppercase dark:text-slate-400;
-}
-
-/* Group icons are for the collapsed sidebar's flyouts; the open sidebar keeps plain group labels. */
-.fi-sidebar-group-btn > .fi-icon {
-    @apply hidden;
-}
-
-/* Collapsed sidebar: each group is one coloured chip that opens a flyout in the same colours as the open menu. */
+.fi-sidebar-group-btn,
+.fi-sidebar-item-btn,
 .fi-sidebar-group-dropdown-trigger-btn {
-    --chip: var(--color-violet-600);
-    --chip-dark: var(--color-violet-300);
+    @apply min-h-11 gap-x-2.5 rounded-lg px-3 py-2 transition-colors lg:min-h-8 lg:py-1;
+}
 
-    @apply rounded-lg p-1.5 transition-colors;
-    color: var(--chip);
-    background-color: color-mix(in oklab, var(--chip) 12%, transparent);
+.fi-sidebar-group-btn:hover,
+.fi-sidebar-group-dropdown-trigger-btn:hover {
+    @apply bg-slate-100 dark:bg-white/5;
+}
 
-    &:hover {
-        background-color: color-mix(in oklab, var(--chip) 20%, transparent);
-    }
+.fi-sidebar-group-label,
+.fi-sidebar-item-btn > .fi-sidebar-item-label {
+    @apply min-w-0 text-[0.8125rem] leading-4.5 font-medium text-slate-700 dark:text-slate-200;
+    overflow-wrap: anywhere;
+}
 
-    & .fi-icon {
-        color: inherit !important;
-    }
+.fi-sidebar-group-btn > .fi-icon,
+.fi-sidebar-group-dropdown-trigger-btn > .fi-icon,
+.fi-sidebar-item-btn > .fi-icon {
+    @apply size-4.5 shrink-0;
 }
-.dark .fi-sidebar-group-dropdown-trigger-btn {
-    color: var(--chip-dark);
-    background-color: color-mix(in oklab, var(--chip-dark) 14%, transparent);
-}
-.fi-sidebar-nav-groups > .fi-sidebar-group:nth-child(4n + 2) .fi-sidebar-group-dropdown-trigger-btn {
-    --chip: var(--color-blue-600);
-    --chip-dark: var(--color-blue-300);
-}
-.fi-sidebar-nav-groups > .fi-sidebar-group:nth-child(4n + 3) .fi-sidebar-group-dropdown-trigger-btn {
-    --chip: var(--color-emerald-600);
-    --chip-dark: var(--color-emerald-300);
-}
-.fi-sidebar-nav-groups > .fi-sidebar-group:nth-child(4n) .fi-sidebar-group-dropdown-trigger-btn {
-    --chip: var(--color-amber-600);
-    --chip-dark: var(--color-amber-300);
-}
-/* The group holding the current page (nested pages included) is a solid chip, like the current page's icon. */
-.fi-sidebar-group:is(.fi-active, :has(.fi-sidebar-item.fi-active)) .fi-sidebar-group-dropdown-trigger-btn {
-    color: #fff;
-    background-color: var(--chip);
-}
-.dark .fi-sidebar-group:is(.fi-active, :has(.fi-sidebar-item.fi-active)) .fi-sidebar-group-dropdown-trigger-btn {
-    color: var(--color-slate-950);
-    background-color: var(--chip-dark);
+
+.fi-sidebar-group-collapse-btn .fi-icon {
+    @apply size-4;
 }
 
 .fi-sidebar-group-items {
     @apply gap-y-0.5;
 }
 
-.fi-sidebar-item-btn {
-    @apply gap-x-2.5 rounded-lg px-2.5 py-1.5 transition-colors;
+.fi-sidebar-open .fi-sidebar-group:has(> .fi-sidebar-group-btn):not(.fi-collapsed) {
+    @apply rounded-2xl bg-slate-50 pb-1.5 dark:bg-white/5;
+
+    & > .fi-sidebar-group-btn > .fi-sidebar-group-label {
+        @apply font-semibold text-slate-950 dark:text-white;
+    }
 }
 
-.fi-sidebar-item-label {
-    @apply text-[0.8125rem] leading-5;
+.fi-sidebar-open .fi-sidebar-group-btn ~ .fi-sidebar-group-items {
+    @apply ms-[1.3125rem] me-1.5 border-s border-slate-200 ps-2 dark:border-white/15;
+
+    & .fi-sidebar-item-btn {
+        @apply gap-x-2 rounded-lg px-2.5 lg:min-h-7;
+    }
 }
 
-.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
-    @apply bg-primary-50 ring-primary-600/10 dark:bg-primary-500/10 dark:ring-primary-400/20 ring-1;
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+.fi-sidebar-group:is(.fi-active, :has(.fi-sidebar-item.fi-active)) .fi-sidebar-group-dropdown-trigger-btn {
+    @apply bg-primary-50 ring-primary-600/15 dark:bg-primary-500/15 dark:ring-primary-400/25 ring-1;
 
     & > .fi-sidebar-item-label {
-        @apply font-semibold;
+        @apply text-primary-700 dark:text-primary-300 font-semibold;
+    }
+}
+
+.fi-sidebar-item-btn:focus-visible,
+.fi-sidebar-group-dropdown-trigger-btn:focus-visible {
+    @apply outline-primary-500 outline-2 -outline-offset-2;
+}
+
+@media (min-width: 64rem) {
+    .fi-sidebar:not(.fi-sidebar-open) {
+        & .fi-sidebar-nav-groups {
+            @apply items-center gap-y-2;
+        }
+
+        & :is(.fi-sidebar-item-btn, .fi-sidebar-group-dropdown-trigger-btn) {
+            @apply size-11 justify-center p-0;
+        }
     }
 }
 
@@ -174,128 +186,86 @@
     @apply mb-2;
 }
 
-/*
-  Coloured navigation icons: each icon sits on a soft tinted chip. Colours
-  cycle through a fixed palette within each group, so every screen keeps the
-  same colour wherever it appears.
-*/
-.fi-sidebar-item-btn > .fi-icon,
+/* Match the small item icons in the accordion and its flyout. */
+.fi-sidebar-group-btn ~ .fi-sidebar-group-items .fi-sidebar-item-btn > .fi-icon,
 .fi-dropdown-list-item[data-chip] > .fi-icon {
-    --chip: var(--color-violet-600);
-    --chip-dark: var(--color-violet-300);
+    @apply size-4;
+}
 
-    @apply box-content size-4 rounded-md p-1 transition-colors;
+.fi-sidebar-nav :is(.fi-sidebar-group-btn, .fi-sidebar-group-dropdown-trigger-btn, .fi-sidebar-item-btn) > .fi-icon,
+.fi-dropdown-list-item[data-chip] > .fi-icon {
     color: var(--chip);
-    background-color: color-mix(in oklab, var(--chip) 12%, transparent);
+
+    .dark & {
+        color: var(--chip-dark);
+    }
 }
 
-.dark .fi-sidebar-item-btn > .fi-icon,
-.dark .fi-dropdown-list-item[data-chip] > .fi-icon {
-    color: var(--chip-dark);
-    background-color: color-mix(in oklab, var(--chip-dark) 14%, transparent);
-}
-
-.fi-sidebar-group-items > .fi-sidebar-item:nth-child(8n + 2) > .fi-sidebar-item-btn > .fi-icon,
-.fi-dropdown-list-item[data-chip='2'] > .fi-icon {
-    --chip: var(--color-blue-600);
-    --chip-dark: var(--color-blue-300);
-}
-
-.fi-sidebar-group-items > .fi-sidebar-item:nth-child(8n + 3) > .fi-sidebar-item-btn > .fi-icon,
-.fi-dropdown-list-item[data-chip='3'] > .fi-icon {
-    --chip: var(--color-emerald-600);
-    --chip-dark: var(--color-emerald-300);
-}
-
-.fi-sidebar-group-items > .fi-sidebar-item:nth-child(8n + 4) > .fi-sidebar-item-btn > .fi-icon,
-.fi-dropdown-list-item[data-chip='4'] > .fi-icon {
-    --chip: var(--color-amber-600);
-    --chip-dark: var(--color-amber-300);
-}
-
-.fi-sidebar-group-items > .fi-sidebar-item:nth-child(8n + 5) > .fi-sidebar-item-btn > .fi-icon,
-.fi-dropdown-list-item[data-chip='5'] > .fi-icon {
-    --chip: var(--color-rose-600);
-    --chip-dark: var(--color-rose-300);
-}
-
-.fi-sidebar-group-items > .fi-sidebar-item:nth-child(8n + 6) > .fi-sidebar-item-btn > .fi-icon,
-.fi-dropdown-list-item[data-chip='6'] > .fi-icon {
-    --chip: var(--color-cyan-600);
-    --chip-dark: var(--color-cyan-300);
-}
-
-.fi-sidebar-group-items > .fi-sidebar-item:nth-child(8n + 7) > .fi-sidebar-item-btn > .fi-icon,
-.fi-dropdown-list-item[data-chip='7'] > .fi-icon {
-    --chip: var(--color-fuchsia-600);
-    --chip-dark: var(--color-fuchsia-300);
-}
-
-.fi-sidebar-group-items > .fi-sidebar-item:nth-child(8n) > .fi-sidebar-item-btn > .fi-icon,
-.fi-dropdown-list-item[data-chip='8'] > .fi-icon {
-    --chip: var(--color-orange-600);
-    --chip-dark: var(--color-orange-300);
-}
-
-/* The current page's icon becomes a solid chip. */
-.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon,
-.fi-dropdown-list-item[data-chip][aria-current='page'] > .fi-icon {
-    color: #fff;
-    background-color: var(--chip);
-}
-
-.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon,
-.dark .fi-dropdown-list-item[data-chip][aria-current='page'] > .fi-icon {
-    color: var(--color-slate-950);
-    background-color: var(--chip-dark);
+.fi-dropdown-list-item[data-chip][aria-current='page'] {
+    @apply bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300;
 }
 
 /*
-  One palette for the coloured accents below (tabs, section icons): the nth
-  tab or section takes the nth colour, so related screens line up.
+  Share the icon palette across navigation, tabs and sections.
 */
+:is(.fi-sidebar-group, .fi-sidebar-item):nth-child(8n + 1),
+.fi-dropdown-list-item[data-chip='1'],
 .fi-tabs-item:nth-child(8n + 1),
 .fi-sc-tabs-tab > .fi-sc > .fi-grid-col:nth-child(8n + 1) {
     --chip: var(--color-violet-600);
     --chip-dark: var(--color-violet-300);
 }
 
+:is(.fi-sidebar-group, .fi-sidebar-item):nth-child(8n + 2),
+.fi-dropdown-list-item[data-chip='2'],
 .fi-tabs-item:nth-child(8n + 2),
 .fi-sc-tabs-tab > .fi-sc > .fi-grid-col:nth-child(8n + 2) {
     --chip: var(--color-blue-600);
     --chip-dark: var(--color-blue-300);
 }
 
+:is(.fi-sidebar-group, .fi-sidebar-item):nth-child(8n + 3),
+.fi-dropdown-list-item[data-chip='3'],
 .fi-tabs-item:nth-child(8n + 3),
 .fi-sc-tabs-tab > .fi-sc > .fi-grid-col:nth-child(8n + 3) {
     --chip: var(--color-emerald-600);
     --chip-dark: var(--color-emerald-300);
 }
 
+:is(.fi-sidebar-group, .fi-sidebar-item):nth-child(8n + 4),
+.fi-dropdown-list-item[data-chip='4'],
 .fi-tabs-item:nth-child(8n + 4),
 .fi-sc-tabs-tab > .fi-sc > .fi-grid-col:nth-child(8n + 4) {
     --chip: var(--color-amber-600);
     --chip-dark: var(--color-amber-300);
 }
 
+:is(.fi-sidebar-group, .fi-sidebar-item):nth-child(8n + 5),
+.fi-dropdown-list-item[data-chip='5'],
 .fi-tabs-item:nth-child(8n + 5),
 .fi-sc-tabs-tab > .fi-sc > .fi-grid-col:nth-child(8n + 5) {
     --chip: var(--color-rose-600);
     --chip-dark: var(--color-rose-300);
 }
 
+:is(.fi-sidebar-group, .fi-sidebar-item):nth-child(8n + 6),
+.fi-dropdown-list-item[data-chip='6'],
 .fi-tabs-item:nth-child(8n + 6),
 .fi-sc-tabs-tab > .fi-sc > .fi-grid-col:nth-child(8n + 6) {
     --chip: var(--color-cyan-600);
     --chip-dark: var(--color-cyan-300);
 }
 
+:is(.fi-sidebar-group, .fi-sidebar-item):nth-child(8n + 7),
+.fi-dropdown-list-item[data-chip='7'],
 .fi-tabs-item:nth-child(8n + 7),
 .fi-sc-tabs-tab > .fi-sc > .fi-grid-col:nth-child(8n + 7) {
     --chip: var(--color-fuchsia-600);
     --chip-dark: var(--color-fuchsia-300);
 }
 
+:is(.fi-sidebar-group, .fi-sidebar-item):nth-child(8n),
+.fi-dropdown-list-item[data-chip='8'],
 .fi-tabs-item:nth-child(8n),
 .fi-sc-tabs-tab > .fi-sc > .fi-grid-col:nth-child(8n) {
     --chip: var(--color-orange-600);
@@ -504,8 +474,9 @@
     @apply bg-slate-950/40 backdrop-blur-sm;
 }
 
+/* clip, not hidden: hidden lets a tall dialog shrink to the screen and cuts off its end, with nothing to scroll. */
 .fi-modal-window {
-    @apply overflow-hidden rounded-2xl shadow-2xl shadow-slate-900/15 ring-slate-200 dark:ring-white/10;
+    @apply overflow-clip rounded-2xl shadow-2xl shadow-slate-900/15 ring-slate-200 dark:ring-white/10;
 }
 
 .fi-modal-window {
@@ -519,6 +490,15 @@
 
 .fi-modal-slide-over > .fi-modal-window-ctn > .fi-modal-window {
     @apply rounded-none;
+}
+
+/*
+  With a header or footer that stays in place (and in slide-overs) Filament scrolls the
+  window itself, not the space around it. Filament's rule sits in a layer, so the
+  overflow-clip above would win and leave a long dialog cut off, unscrollable.
+*/
+.fi-modal:is(.fi-modal-has-sticky-header, .fi-modal-has-sticky-footer, .fi-modal-slide-over) > .fi-modal-window-ctn > .fi-modal-window {
+    @apply overflow-y-auto overscroll-contain;
 }
 
 /* Form dialogs carry an icon chip beside the title; the body keeps full width. */
@@ -573,6 +553,48 @@
 
     & .fi-fo-checkbox-list-option-description {
         @apply truncate text-xs;
+    }
+}
+
+/* Creating an export: it grows downwards from the same place, and explains itself in one small line each. */
+.cp-export-dialog {
+    @apply row-span-full self-start sm:mt-[3vh];
+    max-height: calc(100dvh - 3vh - 1rem) !important;
+
+    /* The list of pages gets what the rest of the dialog leaves free. */
+    & .cp-scroll-list {
+        max-height: max(20rem, calc(100dvh - 36rem));
+
+        & .fi-fo-checkbox-list-options {
+            @apply gap-y-2.5;
+        }
+    }
+
+    & .fi-modal-description,
+    & .fi-sc-text,
+    & .fi-fo-field-content-col .fi-sc-text {
+        @apply text-xs;
+    }
+
+    & .fi-fo-checkbox-list-option-text {
+        @apply min-w-0 leading-5;
+    }
+
+    & .fi-fo-checkbox-list-option-description {
+        @apply truncate text-xs;
+    }
+
+    /* "Select all" on the same line as the list's name, at the other end. */
+    & .fi-fo-field:has(.fi-fo-checkbox-list-actions) {
+        @apply relative;
+
+        & .fi-fo-field-label-ctn {
+            @apply pe-24;
+        }
+    }
+
+    & .fi-fo-checkbox-list-actions {
+        @apply absolute end-0 top-0 mb-0;
     }
 }
 
@@ -1116,7 +1138,7 @@
     }
 }
 
-/* Side menus inside a section (Administrative › Subscriptions): narrow, so the page keeps its width. */
+/* Side menus inside a section (Earn › Subscriptions): narrow, so the page keeps its width. */
 .fi-page-sub-navigation-sidebar-ctn {
     width: 11rem;
     flex-shrink: 0;
@@ -1198,6 +1220,76 @@
 
         & .fi-fo-checkbox-list-option-description {
             @apply text-xs leading-4;
+        }
+    }
+}
+
+/* Both error editors share this dialog, including remote media labels. */
+.fi-modal-window.cp-error-editor {
+    & .fi-sc {
+        row-gap: clamp(0.5rem, 1.8dvh, 1rem);
+    }
+
+    & .fi-fo-field {
+        row-gap: 0.25rem;
+    }
+
+    & .fi-fo-radio {
+        gap: 0.5rem 1rem;
+    }
+
+    & .fi-fo-select {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    & .fi-select-input-value-label,
+    & .fi-select-input-value-label > span {
+        @apply block truncate;
+    }
+
+    & .fi-select-input-value-label > span[style] {
+        display: block !important;
+    }
+
+    & .fi-fo-select img {
+        display: inline-block;
+        vertical-align: middle;
+        flex: none;
+        max-width: 2rem;
+        max-height: 2rem;
+        object-fit: cover;
+    }
+
+    & .fi-modal-header,
+    & .fi-modal-footer,
+    & .fi-modal-content {
+        margin-block: 0;
+        padding-block: clamp(0.625rem, 2dvh, 1.25rem);
+    }
+
+    @media (max-width: 48rem), (max-height: 35rem) {
+        & .fi-modal-header,
+        & .fi-modal-content,
+        & .fi-modal-footer {
+            padding: 0.625rem 0.875rem;
+        }
+
+        & .fi-modal-heading {
+            font-size: 1rem;
+            line-height: 1.25;
+        }
+    }
+
+    @media (max-height: 410px) {
+        & .fi-modal-header,
+        & .fi-modal-content,
+        & .fi-modal-footer {
+            padding-block: 0.375rem;
+        }
+
+        & .fi-sc {
+            row-gap: 0.375rem;
         }
     }
 }

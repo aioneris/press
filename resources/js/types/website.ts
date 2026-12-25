@@ -7,6 +7,8 @@
 export interface PublicImage {
     id: number;
     url: string;
+    /** The picture in smaller sizes too, when it has them. */
+    srcset?: string | null;
     alt: string;
     width: number | null;
     height: number | null;

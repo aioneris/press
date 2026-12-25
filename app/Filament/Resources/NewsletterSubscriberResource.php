@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Resources\NewsletterSubscriberResource\Pages;
 use App\Models\NewsletterSubscriber;
+use App\Models\NewsletterSuppression;
 use App\Services\Newsletter\NewsletterSubscriptions;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -12,10 +14,12 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Newsletter subscribers from newsletter forms (brief §16.5). Sending
- * newsletters is left to a provider; this list is the record of consent.
+ * Newsletter subscribers from newsletter forms (brief §16.5): the record of
+ * consent, and who Newsletters go to. Addresses that bounced or complained
+ * get no newsletters until they confirm again.
  */
 class NewsletterSubscriberResource extends Resource
 {
@@ -23,9 +27,9 @@ class NewsletterSubscriberResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-at-symbol';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Components';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::GROW;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $navigationLabel = 'Subscribers';
 
@@ -34,6 +38,9 @@ class NewsletterSubscriberResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->select('newsletter_subscribers.*')->addSelect([
+                'suppression_reason' => NewsletterSuppression::query()->select('reason')->whereColumn('email', 'newsletter_subscribers.email')->limit(1),
+            ]))
             ->columns([
                 TextColumn::make('email')->searchable()->sortable()->copyable()->weight('semibold'),
                 TextColumn::make('name')->searchable()->placeholder('—'),
@@ -44,6 +51,9 @@ class NewsletterSubscriberResource extends Resource
                         NewsletterSubscriber::PENDING => 'warning',
                         default => 'gray',
                     }),
+                TextColumn::make('suppressed')->label('Newsletters')->badge()->color('danger')->placeholder('—')
+                    ->state(fn (NewsletterSubscriber $record) => NewsletterSuppression::REASONS[(string) $record->getAttribute('suppression_reason')] ?? null)
+                    ->tooltip('The mail service reported this address, so newsletters no longer go to it. Confirming again lifts it.'),
                 TextColumn::make('form.name')->label('Signed up with')->placeholder('—')->toggleable(),
                 TextColumn::make('consented_at')->label('Consent')->since()->dateTimeTooltip()->placeholder('—')
                     ->tooltip(fn (NewsletterSubscriber $record) => $record->consent_text),

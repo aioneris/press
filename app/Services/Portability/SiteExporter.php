@@ -28,6 +28,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Content\ContentDraftService;
 use App\Services\Design\SiteDesignService;
 use App\Services\Updates\UpdateManager;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -36,7 +37,7 @@ use ZipArchive;
 /**
  * Writes the website's content to an export archive (see ExportFormat).
  *
- * @phpstan-type Selection array{pages?: list<int>, posts?: list<int>, collections?: list<int>, design?: bool, settings?: bool}
+ * @phpstan-type Selection array{pages?: list<int>, posts?: list<int>, collections?: list<int>, design?: bool, settings?: bool, pricing?: bool}
  */
 final class SiteExporter
 {
@@ -44,6 +45,7 @@ final class SiteExporter
         private readonly ContentDraftService $drafts,
         private readonly SiteDesignService $design,
         private readonly AuditLogger $audit,
+        private readonly PlanTransfer $plans,
     ) {}
 
     /**
@@ -56,10 +58,14 @@ final class SiteExporter
     {
         Gate::forUser($actor)->authorize('modify', Setting::class);
 
+        if (($only['pricing'] ?? false) && ! PlanTransfer::allowed($actor)) {
+            throw new AuthorizationException('You may not export subscription plans.');
+        }
+
         $content = $only === null ? $this->content($withMedia) : $this->selection($only, $withMedia);
         $path = $this->archive($content, $withMedia, Setting::getValue('site.name'));
 
-        $this->audit->record('site.exported', $actor, null, ['media_files' => $withMedia] + ($only === null ? [] : ['pages' => count($content['pages']), 'posts' => count($content['posts']), 'entries' => count($content['entries']), 'design' => $only['design'] ?? false, 'settings' => $only['settings'] ?? false]));
+        $this->audit->record('site.exported', $actor, null, ['media_files' => $withMedia] + ($only === null ? [] : ['pages' => count($content['pages']), 'posts' => count($content['posts']), 'entries' => count($content['entries']), 'design' => $only['design'] ?? false, 'settings' => $only['settings'] ?? false, 'pricing' => $only['pricing'] ?? false]));
 
         return $path;
     }
@@ -93,6 +99,7 @@ final class SiteExporter
         $zip->addFromString(ExportFormat::MANIFEST, $this->json([
             'format' => ExportFormat::FORMAT,
             'version' => match (true) {
+                isset($content['pricing']) => ExportFormat::VERSION_WITH_PRICING,
                 $this->usesApps($content) => ExportFormat::VERSION_WITH_APPS,
                 $content['collections'] !== [] => ExportFormat::VERSION_WITH_COLLECTIONS,
                 default => ExportFormat::VERSION,
@@ -206,6 +213,7 @@ final class SiteExporter
             'automations' => $automations,
             'design' => $design,
             'settings' => $settings,
+            ...(($only['pricing'] ?? false) ? ['pricing' => $this->plans->export()] : []),
             // What lists, menus and settings point at that is not in the file: found by address on the other website.
             'linked' => [
                 'page' => $this->addresses(Page::class, array_diff($linked['page'], array_column($pages, 'id'))),

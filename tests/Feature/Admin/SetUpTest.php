@@ -5,6 +5,7 @@ use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Design\SiteDesignService;
+use App\Services\Design\ThemePresets;
 use App\Services\Website\Homepage;
 use App\Support\StarterAccounts;
 use App\Templates\StarterTemplates;
@@ -227,4 +228,24 @@ test('skipping setup removes the demo members too', function () {
     Livewire::test(SetUp::class)->callAction('skip');
 
     expect(User::withTrashed()->whereIn('email', StarterAccounts::MEMBERS)->exists())->toBeFalse();
+});
+
+test('a theme chosen before setup stays, with the changes made to it', function () {
+    freshInstall();
+    $admin = cmsUser('admin');
+    $design = app(SiteDesignService::class);
+    $theme = ['preset' => 'editorial', ...ThemePresets::get('editorial')];
+    $theme['layout']['button'] = 'pill';
+    $design->saveDraft($admin, [...$design->draft(), 'theme' => $theme], $design->state()->lock_version);
+    $this->actingAs($admin);
+
+    Livewire::test(SetUp::class)
+        ->assertFormSet(['preset' => 'editorial'])
+        ->set('data.template', 'portfolio')
+        ->assertFormSet(['preset' => 'editorial'])
+        ->fillForm(setupData(['template' => 'portfolio', 'preset' => 'editorial']))
+        ->call('finish')
+        ->assertHasNoFormErrors();
+
+    expect($design->published()['theme'])->toEqual($theme);
 });

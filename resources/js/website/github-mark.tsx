@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-/** The current GitHub mark (Primer Octicons "mark-github", MIT licence), filled in the text colour. */
+/** The current GitHub mark (Primer Octicons "mark-github"), filled in the text colour. */
 export function GithubMark(props: SVGProps<SVGSVGElement>) {
     return (
         <svg viewBox="0 0 16 16" fill="currentColor" {...props}>

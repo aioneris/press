@@ -28,6 +28,9 @@ final class PageWriter
 
     public const MAX_BLOCKS = 12;
 
+    /** Block fields that hold a picture. */
+    private const PICTURE_FIELDS = ['image_id', 'media_id'];
+
     public function __construct(
         private readonly BlockRegistry $registry,
         private readonly BlockCatalogue $catalogue,
@@ -54,7 +57,7 @@ final class PageWriter
             ));
 
             $usage->add($result);
-            $checked = $this->check($result->data, $plan);
+            $checked = $this->check($result->data, $plan, last: $attempt === self::ATTEMPTS);
 
             if ($checked['errors'] === []) {
                 break;
@@ -140,9 +143,10 @@ final class PageWriter
      *
      * @param  array<string, mixed>  $data
      * @param  Plan  $plan
+     * @param  bool  $last  There is no other try: a picture that is not there is left out, rather than its whole block.
      * @return array{blocks: list<array<string, mixed>>, errors: list<string>, seo_description: ?string}
      */
-    public function check(array $data, array $plan): array
+    public function check(array $data, array $plan, bool $last = false): array
     {
         $blocks = [];
         $errors = [];
@@ -173,6 +177,10 @@ final class PageWriter
 
             if ($type === 'rich_text') {
                 $blockData = ['content' => $this->markdown->convert((string) ($blockData['markdown'] ?? ''))];
+            }
+
+            if ($last) {
+                $blockData = $this->withoutUnknownPictures($blockData, $plan);
             }
 
             $block = ['type' => $type, 'data' => $blockData];
@@ -254,7 +262,30 @@ final class PageWriter
     }
 
     /**
-     * Placeholders that point at nothing in the plan.
+     * @param  array<array-key, mixed>  $data
+     * @param  Plan  $plan
+     * @return array<array-key, mixed>
+     */
+    private function withoutUnknownPictures(array $data, array $plan): array
+    {
+        $known = array_map(fn (string $key) => '@media:'.$key, array_column($plan['images'], 'key'));
+
+        foreach ($data as $field => $value) {
+            if (is_array($value)) {
+                $data[$field] = $this->withoutUnknownPictures($value, $plan);
+            } elseif (in_array($field, self::PICTURE_FIELDS, true) && ! in_array($value, $known, true)) {
+                $data[$field] = null;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Placeholders that point at nothing in the plan, and pictures and forms
+     * that are no placeholder: a number the model made up looks valid here,
+     * but is no picture of this website, and would stop the whole site from
+     * being saved.
      *
      * @param  Plan  $plan
      * @return list<string>
@@ -271,6 +302,16 @@ final class PageWriter
             return $errors;
         }
 
+        $field = Str::afterLast($path, '.');
+
+        if ($value !== null && in_array($field, self::PICTURE_FIELDS, true) && ! (is_string($value) && preg_match('/^@media:[a-z0-9_-]+$/', $value) === 1)) {
+            return ["{$path}: use \"@media:KEY\", never a number or anything else. Use one of: {$this->pictureKeys($plan)}."];
+        }
+
+        if ($value !== null && $field === 'form_id' && ! (is_string($value) && preg_match('/^@form:[a-z0-9_-]+$/', $value) === 1)) {
+            return ["{$path}: ".($plan['contact_form'] ? 'use "@form:contact", never a number or anything else.' : 'there is no form. Leave this block out.')];
+        }
+
         if (! is_string($value)) {
             return [];
         }
@@ -278,7 +319,7 @@ final class PageWriter
         $errors = [];
 
         if (preg_match('/^@media:([a-z0-9_-]+)$/', $value, $m) === 1 && ! in_array($m[1], array_column($plan['images'], 'key'), true)) {
-            $errors[] = "{$path}: unknown picture [{$m[1]}]. Use one of: ".(implode(', ', array_column($plan['images'], 'key')) ?: 'none (leave the picture out)').'.';
+            $errors[] = "{$path}: unknown picture [{$m[1]}]. Use one of: ".$this->pictureKeys($plan).'.';
         }
 
         if (preg_match('/^@form:([a-z0-9_-]+)$/', $value, $m) === 1 && ($m[1] !== 'contact' || ! $plan['contact_form'])) {
@@ -294,6 +335,14 @@ final class PageWriter
         }
 
         return $errors;
+    }
+
+    /**
+     * @param  Plan  $plan
+     */
+    private function pictureKeys(array $plan): string
+    {
+        return implode(', ', array_column($plan['images'], 'key')) ?: 'none (leave the picture out)';
     }
 
     /**

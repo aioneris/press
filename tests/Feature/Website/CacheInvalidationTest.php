@@ -25,7 +25,9 @@ test('a setting cached by another request during a save is cleared once the save
 
     DB::transaction(function () {
         setSetting('site.name', 'New name');
-        Cache::put('setting.site.name', 'Old name', 3600);
+
+        // Another visitor's request caches every setting before this transaction commits.
+        Cache::put(Setting::CACHE_KEY, ['site.name' => encrypt('Old name', false)], 3600);
     });
 
     expect(Setting::getValue('site.name'))->toBe('New name');

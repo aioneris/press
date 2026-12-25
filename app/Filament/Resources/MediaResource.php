@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\MediaVisibility;
+use App\Filament\AdminGroups;
 use App\Filament\Resources\MediaResource\Pages;
 use App\Models\Media;
 use App\Services\Media\MediaLibrary;
@@ -33,9 +34,9 @@ class MediaResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-photo';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Components';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::WRITE;
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 95;
 
     protected static ?string $navigationLabel = 'Media library';
 

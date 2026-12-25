@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Setting;
 use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Loads payment gateway configuration (Stripe, Paystack, currency) from
@@ -14,7 +13,7 @@ trait LoadBillingConfig
 {
     public function loadBillingConfig(): void
     {
-        if (! Schema::hasTable('settings')) {
+        if (! Setting::tableExists()) {
             return;
         }
 

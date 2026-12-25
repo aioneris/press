@@ -13,7 +13,7 @@ use Throwable;
 /**
  * Builds a website export in the background (exports with every picture
  * can take a while) and keeps it in private storage for download from
- * System › Import and export. Old exports are removed after a week.
+ * Settings › Import and export. Old exports are removed after a week.
  *
  * Until it is there, a small file beside the exports says how far it is, for
  * the page to show. Deleting that file before it starts calls it off.
@@ -43,7 +43,7 @@ class ExportWebsite implements ShouldQueue
     public int $timeout = 1800;
 
     /**
-     * @param  array{pages?: list<int>, posts?: list<int>, collections?: list<int>, design?: bool, settings?: bool}|null  $only  What to export; the whole website when null.
+     * @param  array{pages?: list<int>, posts?: list<int>, collections?: list<int>, design?: bool, settings?: bool, pricing?: bool}|null  $only  What to export; the whole website when null.
      * @param  string|null  $ticket  See begin().
      */
     public function __construct(public readonly int $userId, public readonly bool $withMedia = true, public readonly ?array $only = null, public readonly ?string $ticket = null) {}
@@ -51,7 +51,7 @@ class ExportWebsite implements ShouldQueue
     /**
      * Queue an export that the page shows from now on.
      *
-     * @param  array{pages?: list<int>, posts?: list<int>, collections?: list<int>, design?: bool, settings?: bool}|null  $only
+     * @param  array{pages?: list<int>, posts?: list<int>, collections?: list<int>, design?: bool, settings?: bool, pricing?: bool}|null  $only
      */
     public static function begin(User $user, bool $withMedia, ?array $only): void
     {

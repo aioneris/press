@@ -14,7 +14,7 @@ Press brings no AI of its own and runs no AI service in between. You connect a p
 
 ## What it adds
 
-- **Website › Build with AI** in the admin, for people who may create pages, edit the design and change settings:
+- **Publish › Build with AI** in the admin, for people who may create pages, edit the design and change settings:
     - **Your AI connection**: the provider, its key, the model, and for a private model its server address. **Test connection** sends one small request.
     - **Build your website**: describe the site, pick where pictures come from, and choose drafts or publish. The page follows the build's progress and links to the pages it made.
 - **Commands**: `press-ai:check` (one small request to check the provider) and `press-ai:build` (the same build from the command line).
@@ -34,17 +34,17 @@ Each run is recorded in `press_ai_generations` with its progress, result and tok
 
 One interface (`Aioneris\PressAi\LanguageModels\LanguageModel`) with three drivers:
 
-| Provider     | Driver                     | Notes                                                                                                                                                 |
-| ------------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `anthropic`  | `AnthropicLanguageModel`   | The official `anthropic-ai/sdk`. Default model `claude-opus-5-5`, structured JSON output, cached instructions, server-side refusal fallbacks.          |
-| `openai`     | `OpenAiLanguageModel`      | `openai-php/client` and the Responses API. Strict structured output; responses are not stored by OpenAI.                                             |
-| `compatible` | `CompatibleLanguageModel`  | Any OpenAI-compatible Chat Completions server, called only at the address you give. Asks for structured output and also accepts plain or fenced JSON. |
+| Provider     | Driver                    | Notes                                                                                                                                                 |
+| ------------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `anthropic`  | `AnthropicLanguageModel`  | The official `anthropic-ai/sdk`. Default model `claude-opus-5-5`, structured JSON output, cached instructions, server-side refusal fallbacks.         |
+| `openai`     | `OpenAiLanguageModel`     | `openai-php/client` and the Responses API. Strict structured output; responses are not stored by OpenAI.                                              |
+| `compatible` | `CompatibleLanguageModel` | Any OpenAI-compatible Chat Completions server, called only at the address you give. Asks for structured output and also accepts plain or fenced JSON. |
 
 Self-hosted models need to be capable enough to follow a JSON schema reliably; larger instruction-tuned models work best.
 
 ## Configuration
 
-Set the connection in the admin (**Website › Build with AI**), or in `.env`. What is saved in the admin takes precedence.
+Set the connection in the admin (**Publish › Build with AI**), or in `.env`. What is saved in the admin takes precedence.
 
 ```dotenv
 PRESS_AI_PROVIDER=anthropic          # anthropic, openai or compatible

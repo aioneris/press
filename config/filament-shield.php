@@ -128,6 +128,7 @@ return [
         'manage_redirects' => 'Manage redirects',
         'manage_forms' => 'Manage forms and submissions',
         'manage_sections' => 'Manage reusable sections',
+        'send_newsletters' => 'Write newsletters and send them to every subscriber',
         'moderate_comments' => 'Moderate comments',
         'view_any_entry' => 'View collection entries',
         'create_entry' => 'Create entries',

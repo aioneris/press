@@ -1,5 +1,4 @@
 import AppLogoIcon from '@/components/app-logo-icon';
-import ImpersonatorNotice from '@/components/impersonator-notice';
 import { MaintenanceBar } from '@/components/maintenance-bar';
 import { isActive, useMemberNav } from '@/components/member/member-nav';
 import { TONES } from '@/components/member/tones';
@@ -158,8 +157,6 @@ export default function MemberLayout({ children, title, description, actions, br
                 </nav>
 
                 <main id="member-content" tabIndex={-1} className="min-w-0 outline-none">
-                    <ImpersonatorNotice />
-
                     {back && (
                         <Link
                             href={back.href}

@@ -244,6 +244,39 @@ test('generated pictures are made from the subject and counted', function () {
         && str_contains($request['prompt'], 'sourdough loaves on a wooden bakery counter'));
 });
 
+test('a picture or form given as a made-up number is asked for again, not saved', function () {
+    $home = BakerySite::page([
+        ['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => 'Baked in Leeds', 'subheading' => null, 'image_id' => 987654, 'buttons' => []]],
+        ['type' => 'form', 'data' => ['form_id' => 1, 'heading' => 'Order', 'intro' => null]],
+    ]);
+    $model = ScriptedLanguageModel::install([BakerySite::plan(), $home, BakerySite::home(), BakerySite::menu(), BakerySite::contact()]);
+
+    $generation = bakeryGeneration(['publish' => true]);
+    GenerateSite::dispatchSync($generation);
+
+    expect($generation->fresh()->error)->toBeNull()
+        ->and($generation->fresh()->status)->toBe(Generation::COMPLETED)
+        ->and($model->requests[2]->messages[2]['content'])
+        ->toContain('data.image_id: use "@media:KEY"', 'Use one of: loaf, unused.', 'data.form_id: use "@form:contact"');
+});
+
+test('a build is saved without a picture the model keeps making up', function () {
+    $home = BakerySite::page([
+        ['type' => 'hero', 'data' => ['variant' => 'centered', 'heading' => 'Baked in Leeds', 'subheading' => null, 'image_id' => '987654', 'buttons' => []]],
+        ['type' => 'image', 'data' => ['media_id' => '@form:contact', 'alt' => null, 'caption' => null]],
+    ]);
+    ScriptedLanguageModel::install([BakerySite::plan(), $home, $home, $home, BakerySite::menu(), BakerySite::contact()]);
+
+    $generation = bakeryGeneration(['publish' => true]);
+    GenerateSite::dispatchSync($generation);
+
+    $blocks = Page::query()->where('draft_slug', 'home')->sole()->draftVersion->content['blocks'];
+    expect($generation->fresh()->status)->toBe(Generation::COMPLETED)
+        ->and(array_column($blocks, 'type'))->toBe(['hero'])
+        ->and($blocks[0]['data']['heading'])->toBe('Baked in Leeds')
+        ->and($blocks[0]['data']['image_id'])->toBeNull();
+});
+
 test('pictures are drawn when a source has no key or no picture can be had', function (bool $withKey) {
     if ($withKey) {
         config()->set('press-ai.pictures.openai.api_key', 'openai-key');

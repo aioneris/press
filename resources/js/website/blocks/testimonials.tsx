@@ -12,7 +12,7 @@ function Person({ item }: { item: Item }) {
     return (
         <figcaption className="mt-6 flex items-center gap-3">
             {item.image ? (
-                <SiteImage image={{ ...item.image, alt: '' }} className="size-11 rounded-full object-cover" />
+                <SiteImage image={{ ...item.image, alt: '' }} sizes="44px" className="size-11 rounded-full object-cover" />
             ) : (
                 <span
                     className="bg-site-primary/10 text-site-primary flex size-11 items-center justify-center rounded-full font-semibold"

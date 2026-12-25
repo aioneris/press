@@ -31,7 +31,7 @@ class MediaUploader
 {
     private const REENCODE = ['image/jpeg', 'image/png', 'image/webp'];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly ImageSizes $sizes) {}
 
     public function upload(
         User $actor,
@@ -91,6 +91,10 @@ class MediaUploader
 
             $this->store($public, $media->path, $contents, MediaVisibility::Public);
             $media->forceFill(['disk' => $public, 'visibility' => MediaVisibility::Public, 'awaits_approval' => false])->save();
+
+            // Smaller copies, now that it is public. They go again if nothing is published after all.
+            $copies = $this->sizes->make($media, $contents);
+            DB::afterRollBack(fn () => $copies === [] || Storage::disk($public)->delete($copies));
         }
     }
 
@@ -130,6 +134,8 @@ class MediaUploader
             'checksum' => hash('sha256', $contents),
             'uploaded_by' => $actor->getKey(),
         ])->save();
+
+        $this->sizes->make($media, $contents);
 
         $this->audit->record('media.uploaded', $actor, $media, ['filename' => $media->filename]);
 

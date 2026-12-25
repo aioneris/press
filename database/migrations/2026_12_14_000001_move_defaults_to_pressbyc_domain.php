@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Setting;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,7 @@ return new class extends Migration
             ]);
         }
 
-        cache()->forget('setting.site.url');
+        Setting::forgetCache();
     }
 
     private function renameAccount(string $from, string $to): void

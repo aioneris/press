@@ -12,11 +12,11 @@ use App\Services\LoadEmailConfig;
 use App\Services\LoadOAuthConfig;
 use App\Services\Media\MediaStorage;
 use App\Support\SiteLanguages;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Log\Logger as LogChannel;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Monolog\Logger;
 use Throwable;
@@ -43,10 +43,20 @@ class SettingsServiceProvider extends ServiceProvider
     {
         $this->addZinalogToLog();
 
+        // A migration may change settings without the model, so their cache
+        // starts again once migrations have run.
+        Event::listen(MigrationsEnded::class, function (): void {
+            try {
+                Setting::forgetCache();
+            } catch (Throwable) {
+                // Nothing cached yet: the cache table may not exist.
+            }
+        });
+
         // Defer logic until app is fully booted
         $this->app->booted(function () {
             // Only proceed if the 'settings' table exists
-            if (! $this->settingsTableExists()) {
+            if (! Setting::tableExists()) {
                 return;
             }
 
@@ -83,14 +93,5 @@ class SettingsServiceProvider extends ServiceProvider
         }
 
         Event::subscribe(ZinalogSubscriber::class);
-    }
-
-    private function settingsTableExists(): bool
-    {
-        try {
-            return Schema::hasTable('settings');
-        } catch (Throwable) {
-            return false;
-        }
     }
 }

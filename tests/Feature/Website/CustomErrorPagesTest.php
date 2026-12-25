@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\MediaVisibility;
 use App\Filament\Resources\ErrorPageResource;
 use App\Filament\Resources\ErrorPageResource\Pages\ManageErrorPages;
 use App\Models\ErrorPage;
+use App\Models\Media;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -32,7 +34,7 @@ test('setting up the site makes every error page with its default text', functio
         ->and(ErrorPage::query()->where('status', 404)->value('heading'))->toBe('Lost?');
 });
 
-test('opening the list makes any missing page, and they are listed under Components', function () {
+test('opening the list makes any missing page, and they are listed under Publish', function () {
     $this->actingAs(cmsUser('administrator'));
 
     Livewire::test(ManageErrorPages::class)
@@ -40,7 +42,7 @@ test('opening the list makes any missing page, and they are listed under Compone
         ->assertSee(['Page not found', 'Access denied', 'Down for maintenance']);
 
     expect(ErrorPage::query()->count())->toBe(5)
-        ->and(ErrorPageResource::getNavigationGroup())->toBe('Components');
+        ->and(ErrorPageResource::getNavigationGroup())->toBe('Publish');
 });
 
 test('the visitor sees the edited text, button and status code', function () {
@@ -99,6 +101,57 @@ test('editors change the text, and can put the default back', function () {
         ->callAction(TestAction::make('restoreDefaults')->table($page));
 
     expect($page->refresh()->isDefault())->toBeTrue();
+});
+
+test('each page can have its own picture and layout, and only a public picture is shown', function () {
+    ErrorPage::ensureAll();
+    $picture = Media::factory()->create(['alt_text' => 'A lost hiker']);
+    ErrorPage::query()->where('status', 404)->update(['image_id' => $picture->id, 'style' => 'split']);
+
+    $this->get('/no/such/page')
+        ->assertNotFound()
+        ->assertInertia(fn (Assert $page) => $page->where('content.style', 'split')
+            ->where('content.image.id', $picture->id)
+            ->where('content.image.alt', 'A lost hiker'));
+
+    // Another page keeps its own: no picture, so the words alone, centred.
+    $this->get('/_test/fail/403')
+        ->assertInertia(fn (Assert $page) => $page->where('content.image', null)->where('content.style', 'centered'));
+
+    // A private file never gets an address on a public page: the words are shown alone.
+    $picture->forceFill(['visibility' => MediaVisibility::Private, 'disk' => 'local'])->save();
+    $this->get('/no/such/page/either')
+        ->assertInertia(fn (Assert $page) => $page->where('content.image', null)->where('content.style', 'centered'));
+
+    // Deleting the picture from the library leaves the page without one.
+    $picture->delete();
+    expect(ErrorPage::query()->where('status', 404)->value('image_id'))->toBeNull();
+});
+
+test('editors choose a picture and a layout, and putting the default text back keeps them', function () {
+    $this->actingAs(cmsUser('administrator'));
+    ErrorPage::ensureAll();
+    $page = ErrorPage::query()->where('status', 404)->sole();
+    $picture = Media::factory()->create();
+
+    Livewire::test(ManageErrorPages::class)
+        ->callAction(TestAction::make('edit')->table($page), [
+            'heading' => 'Lost the trail',
+            'message' => 'That page has gone.',
+            'button_label' => 'Start again',
+            'button_url' => '/',
+            'image_id' => $picture->id,
+            'style' => 'cover',
+        ])
+        ->assertHasNoActionErrors();
+
+    expect($page->refresh())->image_id->toBe($picture->id)->style->toBe('cover')
+        ->and($picture->isInUse())->toBeTrue();
+
+    Livewire::test(ManageErrorPages::class)
+        ->callAction(TestAction::make('restoreDefaults')->table($page));
+
+    expect($page->refresh())->isDefault()->toBeTrue()->image_id->toBe($picture->id)->style->toBe('cover');
 });
 
 test('the button link must be a safe address', function (string $url) {

@@ -42,8 +42,8 @@ final class SaasTemplate extends StarterTemplate
         return [
             'features' => ['features.blog' => true, 'features.contact_forms' => true],
             'media' => [
-                'hero' => ['file' => 'product.jpg', 'alt' => 'Abstract artwork in violet tones', 'colors' => ['#4c1d95', '#a855f7'], 'shape' => 'blocks'],
-                'workflow' => ['file' => 'workflow.jpg', 'alt' => 'Abstract artwork in indigo tones', 'colors' => ['#312e81', '#38bdf8'], 'shape' => 'waves'],
+                'hero' => ['file' => 'product.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#4c1d95', '#a855f7'], 'shape' => 'blocks'],
+                'workflow' => ['file' => 'workflow.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#312e81', '#38bdf8'], 'shape' => 'waves'],
             ],
             'forms' => [
                 'support' => ['name' => 'Contact support', 'kind' => 'contact', 'success_message' => 'Thank you. We have your message and will reply by email.'],
@@ -75,7 +75,7 @@ final class SaasTemplate extends StarterTemplate
                             ['icon' => 'headphones', 'title' => 'Real support', 'description' => 'People who read your message and answer it.'],
                         ]], 'settings' => ['alignment' => 'center']],
                         ['type' => 'image_text', 'data' => [
-                            'media_id' => '@media:workflow', 'alt' => 'Abstract artwork in indigo tones', 'image_position' => 'left',
+                            'media_id' => '@media:workflow', 'alt' => 'Abstract artwork', 'image_position' => 'left',
                             'eyebrow' => 'Workflow', 'heading' => 'From idea to done in one view',
                             'text' => 'Capture requests, plan the week and track delivery without switching tools. Everyone sees the same picture, so nobody has to ask for an update.',
                             'buttons' => [['label' => 'Explore features', 'url' => '{page:features}', 'style' => 'secondary']],

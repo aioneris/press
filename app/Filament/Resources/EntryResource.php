@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Content\ContentTable;
 use App\Filament\Content\EntryForm;
 use App\Filament\Resources\EntryResource\Pages;
@@ -25,7 +26,7 @@ class EntryResource extends Resource
 {
     protected static ?string $model = Entry::class;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Collections';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::WRITE;
 
     protected static ?string $recordTitleAttribute = 'draft_title';
 

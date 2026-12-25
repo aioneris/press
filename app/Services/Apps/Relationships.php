@@ -125,7 +125,8 @@ class Relationships
         $column = $target->holdsRecords() ? 'label' : 'draft_title';
 
         return $this->open($target, $viewer, $staff)
-            ->when(filled($search), fn ($query) => $query->whereRaw("{$column} LIKE ? ESCAPE '!'", ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $search).'%']))
+            // ILIKE on PostgreSQL, whose LIKE minds capitals; MySQL's and SQLite's do not.
+            ->when(filled($search), fn ($query) => $query->whereRaw("{$column} ".($query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE')." ? ESCAPE '!'", ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $search).'%']))
             ->orderByDesc('id')->limit($limit)->get()
             ->mapWithKeys(fn (Entry|AppRecord $item) => [$item->getKey() => $this->link($target, $item)['label']])
             ->all();

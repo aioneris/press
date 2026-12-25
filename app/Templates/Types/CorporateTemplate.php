@@ -42,8 +42,8 @@ final class CorporateTemplate extends StarterTemplate
         return [
             'features' => ['features.blog' => true, 'features.contact_forms' => true],
             'media' => [
-                'hero' => ['file' => 'office.jpg', 'alt' => 'Abstract artwork in blue tones', 'colors' => ['#1e3a8a', '#0ea5e9'], 'shape' => 'waves'],
-                'team' => ['file' => 'team.jpg', 'alt' => 'Abstract artwork in teal tones', 'colors' => ['#0f766e', '#22d3ee'], 'shape' => 'circles'],
+                'hero' => ['file' => 'office.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#1e3a8a', '#0ea5e9'], 'shape' => 'waves'],
+                'team' => ['file' => 'team.jpg', 'alt' => 'Abstract artwork', 'colors' => ['#0f766e', '#22d3ee'], 'shape' => 'circles'],
             ],
             'forms' => [
                 'contact' => ['name' => 'Contact the team', 'kind' => 'enquiry', 'success_message' => 'Thank you. We have your message and will reply by email.'],
@@ -71,7 +71,7 @@ final class CorporateTemplate extends StarterTemplate
                             ['icon' => 'bar-chart', 'title' => 'Finance', 'description' => 'Budgets, forecasts and reporting you can make decisions with.', 'link_label' => 'Learn more', 'link_url' => '{page:services}'],
                         ]]],
                         ['type' => 'image_text', 'data' => [
-                            'media_id' => '@media:team', 'alt' => 'Abstract artwork in teal tones', 'image_position' => 'right',
+                            'media_id' => '@media:team', 'alt' => 'Abstract artwork', 'image_position' => 'right',
                             'eyebrow' => 'About us', 'heading' => 'Who you will work with',
                             'text' => 'We work alongside your people, not over their heads, and we leave behind tools your team can keep using.',
                             'buttons' => [['label' => 'About us', 'url' => '{page:about}', 'style' => 'secondary']],

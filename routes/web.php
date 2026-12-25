@@ -12,6 +12,7 @@ use App\Http\Controllers\Website\ContentPasswordController;
 use App\Http\Controllers\Website\DesignPreviewController;
 use App\Http\Controllers\Website\DocsSearchController;
 use App\Http\Controllers\Website\FormSubmissionController;
+use App\Http\Controllers\Website\MailWebhookController;
 use App\Http\Controllers\Website\NewsletterController;
 use App\Http\Controllers\Website\PageController;
 use App\Http\Controllers\Website\PreviewController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Website\SearchController;
 use App\Http\Controllers\Website\SectionPreviewController;
 use App\Http\Controllers\Website\SeoFilesController;
 use App\Http\Middleware\EnsureUserIsVerified;
+use App\Services\Newsletter\Suppressions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +39,13 @@ Route::post('forms/{form}', FormSubmissionController::class)
     ->middleware('throttle:form-submissions')
     ->name('website.forms.submit');
 
+// Bounces and spam complaints from the mail service, which stop newsletters to those addresses.
+Route::post('webhooks/mail/{provider}/{token}', MailWebhookController::class)
+    ->whereIn('provider', array_keys(Suppressions::PROVIDERS))
+    ->middleware('throttle:300,1')
+    ->name('webhooks.mail');
+
+// The unsubscribe link is also the one-click link mail apps post to (RFC 8058), so it takes no form token: its signature is the proof.
 Route::prefix('newsletter')->name('website.newsletter.')->middleware(['signed', 'throttle:30,1'])->group(function () {
     Route::get('confirm/{subscriber}', [NewsletterController::class, 'confirm'])->name('confirm');
     Route::get('unsubscribe/{subscriber}', [NewsletterController::class, 'unsubscribeForm'])->name('unsubscribe');
@@ -44,6 +53,7 @@ Route::prefix('newsletter')->name('website.newsletter.')->middleware(['signed', 
 });
 
 Route::get('section-preview/{section}', SectionPreviewController::class)
+    ->whereNumber('section')
     ->middleware(['auth', 'throttle:60,1'])
     ->name('website.section-preview');
 
@@ -66,8 +76,8 @@ Route::prefix('app-data')->name('website.app.')->middleware('feature:apps')->gro
 
 Route::get('account', [AccountController::class, 'show'])->name('website.account');
 Route::prefix('account')->name('website.account.')->middleware(['feature:apps', 'auth', 'throttle:30,1'])->group(function () {
-    Route::post('roles/{role}', [AccountController::class, 'join'])->name('join');
-    Route::delete('roles/{role}', [AccountController::class, 'leave'])->name('leave');
+    Route::post('roles/{role}', [AccountController::class, 'join'])->whereNumber('role')->name('join');
+    Route::delete('roles/{role}', [AccountController::class, 'leave'])->whereNumber('role')->name('leave');
     Route::post('messages/read', [AccountController::class, 'readMessages'])->name('messages.read');
     Route::post('messages/{message}', [AccountController::class, 'openMessage'])->whereNumber('message')->name('messages.open');
     Route::delete('/', [AccountController::class, 'destroy'])->name('delete');

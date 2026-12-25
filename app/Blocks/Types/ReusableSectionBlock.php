@@ -23,7 +23,7 @@ class ReusableSectionBlock extends BlockType
 
     public function description(): string
     {
-        return 'Blocks made once under Website › Reusable sections and kept the same on every page.';
+        return 'Blocks made once under Publish › Reusable sections and kept the same on every page.';
     }
 
     public function icon(): string

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminGroups;
 use App\Models\Setting;
 use App\Models\User;
 use App\Templates\StarterHomepage;
@@ -24,7 +25,7 @@ class WebsiteType extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-squares-2x2';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::PUBLISH;
 
     /** Shown under Design in the menu, only while Design or this page is open. */
     protected static ?string $navigationParentItem = 'Design';
@@ -114,7 +115,7 @@ class WebsiteType extends Page
 
                 Notification::make()
                     ->title('The website is now a '.$template->name())
-                    ->body(trans_choice('{0} No new pages|{1} 1 new page|[2,*] :count new pages', $result['pages']).' and '.trans_choice('{0}no new posts|{1}1 new post|[2,*]:count new posts', $result['posts']).' were added. Edit them under Website.')
+                    ->body(trans_choice('{0} No new pages|{1} 1 new page|[2,*] :count new pages', $result['pages']).' and '.trans_choice('{0}no new posts|{1}1 new post|[2,*]:count new posts', $result['posts']).' were added. Edit them under Write and Publish.')
                     ->success()
                     ->send();
             });

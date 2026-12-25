@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 import type { EntryCard } from '@/types/website';
 import { Link } from '@inertiajs/react';
 import { BlockShell, useBlockAttributes } from '../block-shell';
-import { SiteImage } from '../image';
+import { GRID_SIZES, LIST_SIZES, SiteImage } from '../image';
 import { FOCUS_RING } from '../links';
 import { EntryFieldValue } from './entry-fields';
 import { BlockIntro, GRID_COLUMNS, itemHeadingTag } from './intro';
@@ -15,6 +15,7 @@ function Card({ entry, layout, as: Title }: { entry: EntryCard; layout: 'grid' |
             {entry.image && (
                 <SiteImage
                     image={{ ...entry.image, alt: '' }}
+                    sizes={layout === 'grid' ? GRID_SIZES : LIST_SIZES}
                     className={cn('rounded-site aspect-[16/10] object-cover', layout === 'grid' ? 'w-full' : 'w-full sm:w-64 sm:shrink-0')}
                 />
             )}

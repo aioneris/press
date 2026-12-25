@@ -20,9 +20,9 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  */
 final class MediaPicker
 {
-    public static function make(string $name, string $label = 'Image'): Select
+    public static function make(string $name, string $label = 'Image', ?string $previewHeight = null): Select
     {
-        return self::picker($name, $label, imagesOnly: true);
+        return self::picker($name, $label, imagesOnly: true, previewHeight: $previewHeight);
     }
 
     /**
@@ -33,7 +33,7 @@ final class MediaPicker
         return self::picker($name, $label, imagesOnly: false);
     }
 
-    private static function picker(string $name, string $label, bool $imagesOnly): Select
+    private static function picker(string $name, string $label, bool $imagesOnly, ?string $previewHeight = null): Select
     {
         $upload = FileUpload::make('file')
             ->label($imagesOnly ? 'Upload an image' : 'Upload a file')
@@ -41,7 +41,7 @@ final class MediaPicker
             ->storeFiles(false)
             ->maxSize((int) config('cms.media.max_upload_kb'));
 
-        $upload = $imagesOnly ? $upload->image() : $upload->acceptedFileTypes(array_keys((array) config('cms.media.allowed_types')));
+        $upload = $imagesOnly ? $upload->image()->imagePreviewHeight($previewHeight) : $upload->acceptedFileTypes(array_keys((array) config('cms.media.allowed_types')));
 
         return Select::make($name)
             ->label($label)

@@ -230,7 +230,7 @@ final class SiteBlockFields
                     ->multiple()
                     ->maxItems(6)
                     ->options(fn () => SubscriptionPlan::query()->active()->ordered()->pluck('name', 'id')->all())
-                    ->helperText(new HtmlString('Leave empty to show every active plan. Prices come from <a class="underline" href="'.e(SubscriptionPlanResource::getUrl()).'">Administrative › Subscriptions › Plans</a>.')),
+                    ->helperText(new HtmlString('Leave empty to show every active plan. Prices come from <a class="underline" href="'.e(SubscriptionPlanResource::getUrl()).'">Earn › Subscriptions › Plans</a>.')),
                 Grid::make(2)->schema([
                     Select::make('interval')->label('Show prices')->options(['monthly' => 'Monthly first', 'annually' => 'Yearly first'])->default('monthly')->selectablePlaceholder(false)->required(),
                     Toggle::make('show_features')->label('List plan features')->default(true)->inline(false),

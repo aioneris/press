@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { BlockHeading, BlockShell } from '../block-shell';
-import { SiteImage } from '../image';
+import { GRID_SIZES, SiteImage } from '../image';
 import { FOCUS_RING } from '../links';
 import type { BlockProps } from './types';
 
@@ -32,11 +32,12 @@ export default function GalleryBlock({ block, nested }: BlockProps<'gallery'>) {
                                 >
                                     <SiteImage
                                         image={item.image}
+                                        sizes={GRID_SIZES}
                                         className="aspect-[4/3] w-full object-cover transition duration-300 hover:scale-105"
                                     />
                                 </button>
                             ) : (
-                                <SiteImage image={item.image} className="rounded-site aspect-[4/3] w-full object-cover" />
+                                <SiteImage image={item.image} sizes={GRID_SIZES} className="rounded-site aspect-[4/3] w-full object-cover" />
                             )}
                             {item.caption && <figcaption className="text-site-text-muted mt-2 text-sm">{item.caption}</figcaption>}
                         </figure>

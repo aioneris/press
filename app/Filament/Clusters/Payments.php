@@ -2,12 +2,13 @@
 
 namespace App\Filament\Clusters;
 
+use App\Filament\AdminGroups;
 use App\Models\BillingPayment;
 use Filament\Clusters\Cluster;
 use Filament\Pages\Enums\SubNavigationPosition;
 
 /**
- * Administrative › Payments: bank transfer and crypto payments to confirm, and the
+ * Earn › Payments: bank transfer and crypto payments to confirm, and the
  * payment methods members can use, behind one menu item with a narrow side menu.
  */
 class Payments extends Cluster
@@ -26,7 +27,7 @@ class Payments extends Cluster
 
     public static function getNavigationGroup(): ?string
     {
-        return 'Administrative';
+        return AdminGroups::EARN;
     }
 
     public static function shouldRegisterNavigation(): bool

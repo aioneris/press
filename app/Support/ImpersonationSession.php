@@ -20,8 +20,8 @@ class ImpersonationSession
 
     public static function impersonatorId(): int|string|null
     {
-        return session(self::LOCAL_SESSION_KEY)
-            ?? session(ImpersonateManager::SESSION_KEY);
+        return session(ImpersonateManager::SESSION_KEY)
+            ?? session(self::LOCAL_SESSION_KEY);
     }
 
     public static function impersonator(): ?User
