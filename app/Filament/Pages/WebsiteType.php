@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminGroups;
 use App\Models\Setting;
 use App\Models\User;
 use App\Templates\StarterHomepage;
@@ -24,7 +25,7 @@ class WebsiteType extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-squares-2x2';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::PUBLISH;
 
     /** Shown under Design in the menu, only while Design or this page is open. */
     protected static ?string $navigationParentItem = 'Design';

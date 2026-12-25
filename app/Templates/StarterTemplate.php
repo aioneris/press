@@ -13,6 +13,10 @@ namespace App\Templates;
  *   and "@tag:key" (a whole string) become the record's ID.
  * - "{page:key}" and "{post:key}" inside a string become the item's
  *   address, so links keep working if a slug had to change.
+ * - "{site:name}" inside a string becomes the website's name.
+ *
+ * A template says nothing about colours or fonts beyond the preset it
+ * suggests, so it works with every theme.
  */
 abstract class StarterTemplate
 {
@@ -55,6 +59,16 @@ abstract class StarterTemplate
      * @return array<string, mixed>
      */
     abstract public function definition(): array;
+
+    /**
+     * A drawn placeholder picture.
+     *
+     * @return array<string, mixed>
+     */
+    protected function artwork(string $file, string $from, string $to, string $shape = 'waves'): array
+    {
+        return ['file' => $file, 'alt' => 'Abstract artwork', 'colors' => [$from, $to], 'shape' => $shape];
+    }
 
     // ---------------------------------------------------------------------
     // Rich text helpers

@@ -9,6 +9,7 @@ use App\Models\Post;
 use App\Services\Content\ContentDraftService;
 use App\Services\Content\ContentPublisher;
 use App\Services\Design\SiteDesignService;
+use App\Services\Design\ThemePresets;
 use App\Services\Website\Homepage;
 use App\Templates\StarterTemplate;
 use App\Templates\StarterTemplates;
@@ -43,8 +44,33 @@ function existingPage(string $slug, string $title = 'My own page'): Page
     return $page->fresh();
 }
 
-test('there are four starter templates, and the starter homepage', function () {
-    expect(array_keys(app(StarterTemplates::class)->all()))->toBe(['corporate', 'blog', 'saas', 'portfolio', 'starter']);
+const TEMPLATE_KEYS = ['corporate', 'agency', 'portfolio', 'personal', 'restaurant', 'saas', 'event', 'nonprofit', 'blog', 'magazine', 'newsletter', 'knowledge', 'starter'];
+
+test('there are twelve starter templates, and the starter homepage', function () {
+    expect(array_keys(app(StarterTemplates::class)->all()))->toBe(TEMPLATE_KEYS);
+});
+
+test('a template leaves colours, fonts and layout to the theme, so it works with every one', function (string $key) {
+    $template = template($key);
+    $definition = $template->definition();
+    // Colours only draw placeholder pictures, which take the chosen theme's.
+    $words = json_encode(array_diff_key($definition, ['media' => true]));
+
+    expect($template->customCss())->toBeNull()
+        ->and($definition['design'])->not->toHaveKey('theme')
+        ->and($words)->not->toMatch('/#[0-9a-f]{6}\b/i')
+        ->and(ThemePresets::names())->toHaveKey($template->preset());
+
+    foreach ($definition['media'] as $picture) {
+        expect($picture['alt'])->not->toContain('tones');
+    }
+})->with(TEMPLATE_KEYS);
+
+test('a template uses the name of the website', function () {
+    setSetting('site.name', 'Mama Put');
+    $this->installer->install($this->admin, template('restaurant'));
+
+    $this->get('/about')->assertOk()->assertSee('The story of Mama Put')->assertDontSee('{site:name}');
 });
 
 test('each template installs a working website', function (string $key) {
@@ -92,7 +118,7 @@ test('each template installs a working website', function (string $key) {
     foreach ($definition['posts'] as $post) {
         $this->get('/blog/'.$post['slug'])->assertOk()->assertSee($post['title']);
     }
-})->with(['corporate', 'blog', 'saas', 'portfolio', 'starter']);
+})->with(TEMPLATE_KEYS);
 
 test('the plan lists what already exists before anything is installed', function () {
     expect($this->installer->plan(template('corporate')))

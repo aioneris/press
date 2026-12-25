@@ -64,7 +64,7 @@ test('the page sits under Design, says pages are kept and shows each type as a c
         ->assertOk()
         ->assertSee(['Website type', 'Your pages and posts are kept', 'never deletes', 'Starter homepage', 'Portfolio website', 'Current']);
 
-    expect(WebsiteType::getNavigationGroup())->toBe('Website')
+    expect(WebsiteType::getNavigationGroup())->toBe('Publish')
         ->and(WebsiteType::getNavigationParentItem())->toBe(Design::getNavigationLabel());
 });
 

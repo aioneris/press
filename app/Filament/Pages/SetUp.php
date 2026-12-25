@@ -159,14 +159,14 @@ class SetUp extends Page implements HasForms
                             Radio::make('template')
                                 ->label('What kind of website is it?')
                                 ->options([...array_map(fn ($t) => $t->name(), $templates), 'blank' => 'Just the starter homepage'])
-                                ->descriptions([...array_map(fn ($t) => $t->description(), $templates), 'blank' => 'Keep the homepage the site came with (Website › Pages › Home) and add your own pages.'])
+                                ->descriptions([...array_map(fn ($t) => $t->description(), $templates), 'blank' => 'Keep the homepage the site came with (Publish › Pages › Home) and add your own pages.'])
                                 ->live()
                                 ->afterStateUpdated(fn ($state, callable $set) => $set('preset', isset($templates[$state]) ? $templates[$state]->preset() : 'clean'))
                                 ->required()
                                 ->in([...array_keys($templates), 'blank']),
                             Select::make('preset')
                                 ->label('Theme')
-                                ->helperText('Colours and fonts. Fine-tune them any time in Website › Design.')
+                                ->helperText('Colours and fonts. Fine-tune them any time in Publish › Design.')
                                 ->options(ThemePresets::names())
                                 ->required()
                                 ->in(array_keys(ThemePresets::names())),
@@ -249,7 +249,7 @@ class SetUp extends Page implements HasForms
             ->color('gray')
             ->requiresConfirmation()
             ->modalHeading('Skip setup?')
-            ->modalDescription('You can change everything later in Site Settings and Website › Design. The demo member sign-ins are removed. This page will not open again.')
+            ->modalDescription('You can change everything later in Site Settings and Publish › Design. The demo member sign-ins are removed. This page will not open again.')
             ->action(function (): void {
                 abort_unless(self::canAccess(), 403);
                 // The demo members' password is public, so they go even when setup is skipped.
