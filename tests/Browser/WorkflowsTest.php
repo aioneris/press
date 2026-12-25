@@ -56,7 +56,7 @@ test('a page is built from blocks, previewed, published, and changed without tou
         ->assertNoJavaScriptErrors();
 
     // 3. Publish the page.
-    $editor->press('Publish')->click('Confirm')->assertSee('Published');
+    $editor->click('.fi-header button:has-text("Publish")')->click('Confirm')->assertSee('Published');
     visit('/spring-offer')->assertSee('Twenty percent off in spring')->assertNoJavaScriptErrors();
 
     // 4. Edit the published page: saving changes the draft only.
@@ -79,7 +79,7 @@ test('a theme colour is changed and published', function () {
     visit('/admin/design')
         ->clear('#form\.theme\.colors\.light\.primary')
         ->type('#form\.theme\.colors\.light\.primary', '#0f766e')
-        ->press('Publish')
+        ->click('.fi-header button:has-text("Publish")')
         ->click('.fi-modal-window button:has-text("Publish")')
         ->assertSee('The website now uses this design')
         ->assertNoJavaScriptErrors();
@@ -104,7 +104,7 @@ test('a menu is created, put in the header and published', function () {
         ->click('.fi-tabs-item:has-text("Header")')
         ->select('#form\.header\.menu', 'Top links');
 
-    $design->press('Publish')
+    $design->click('.fi-header button:has-text("Publish")')
         ->click('.fi-modal-window button:has-text("Publish")')
         ->assertSee('The website now uses this design')
         ->assertNoJavaScriptErrors();

@@ -34,7 +34,7 @@ test('setting up the site makes every error page with its default text', functio
         ->and(ErrorPage::query()->where('status', 404)->value('heading'))->toBe('Lost?');
 });
 
-test('opening the list makes any missing page, and they are listed under Components', function () {
+test('opening the list makes any missing page, and they are listed under Publish', function () {
     $this->actingAs(cmsUser('administrator'));
 
     Livewire::test(ManageErrorPages::class)
