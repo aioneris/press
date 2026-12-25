@@ -2,10 +2,12 @@
 
 use App\Events\ImageUpdated;
 use App\Listeners\DeleteOldImage;
+use App\Support\ImpersonationSession;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use STS\FilamentImpersonate\Events\EnterImpersonation;
 use STS\FilamentImpersonate\Events\LeaveImpersonation;
+use STS\FilamentImpersonate\Facades\Impersonation;
 
 test('starting and leaving an impersonation are each logged once', function () {
     $admin = cmsUser('admin');
@@ -29,3 +31,18 @@ test('each listener is registered once', function (string $event, string $listen
     [LeaveImpersonation::class, 'App\Listeners\LogImpersonationStopped'],
     [ImageUpdated::class, DeleteOldImage::class],
 ]);
+
+test('leaving impersonation restores the admin even with a stale local member id', function () {
+    $admin = cmsUser('admin');
+    $member = cmsUser('user');
+    $this->actingAs($admin);
+
+    expect(Impersonation::enter($admin, $member))->toBeTrue();
+    session()->put('impersonator_id', $member->id);
+    expect(ImpersonationSession::impersonatorId())->toBe($admin->id);
+    $this->assertAuthenticatedAs($member);
+
+    $this->get('/impersonate/leave')->assertRedirect('/admin')
+        ->assertSessionMissing('impersonated_by')->assertSessionMissing('impersonator_id');
+    $this->assertAuthenticatedAs($admin);
+});

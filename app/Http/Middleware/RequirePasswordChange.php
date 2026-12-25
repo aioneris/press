@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Support\ImpersonationSession;
 use Closure;
 use Filament\Notifications\Notification;
 use Illuminate\Http\Request;
@@ -44,6 +45,8 @@ class RequirePasswordChange
             ! $user instanceof User
             || ! $user->must_change_password
             || ! app()->isProduction()
+            // Only the account owner can change the password. Keep the exit route reachable.
+            || ImpersonationSession::isImpersonating()
             || $request->routeIs(...self::ALLOWED_ROUTES)
         ) {
             return $next($request);

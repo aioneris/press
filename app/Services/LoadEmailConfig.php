@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Loads mail transport configuration from persisted settings.
@@ -17,7 +16,7 @@ trait LoadEmailConfig
      */
     public function loadEmailConfig(): void
     {
-        if (! Schema::hasTable('settings')) {
+        if (! Setting::tableExists()) {
             return;
         }
 

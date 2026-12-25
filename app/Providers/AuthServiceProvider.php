@@ -16,6 +16,7 @@ use App\Models\ErrorPage;
 use App\Models\Form;
 use App\Models\FormSubmission;
 use App\Models\Media;
+use App\Models\NewsletterIssue;
 use App\Models\NewsletterSubscriber;
 use App\Models\Page;
 use App\Models\Post;
@@ -35,6 +36,7 @@ use App\Policies\EntryPolicy;
 use App\Policies\ErrorPagePolicy;
 use App\Policies\FormPolicy;
 use App\Policies\MediaPolicy;
+use App\Policies\NewsletterIssuePolicy;
 use App\Policies\PagePolicy;
 use App\Policies\PlanPolicy;
 use App\Policies\PostPolicy;
@@ -78,6 +80,7 @@ class AuthServiceProvider extends ServiceProvider
         Gate::policy(Form::class, FormPolicy::class);
         Gate::policy(FormSubmission::class, FormPolicy::class);
         Gate::policy(NewsletterSubscriber::class, FormPolicy::class);
+        Gate::policy(NewsletterIssue::class, NewsletterIssuePolicy::class);
         Gate::policy(ErrorPage::class, ErrorPagePolicy::class);
         Gate::policy(Comment::class, CommentPolicy::class);
 

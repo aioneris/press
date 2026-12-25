@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Setting;
 use App\Support\Features;
 use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Loads OAuth provider credentials from persisted settings.
@@ -17,7 +16,7 @@ trait LoadOAuthConfig
      */
     public function loadOAuthConfig(): void
     {
-        if (! Schema::hasTable('settings')) {
+        if (! Setting::tableExists()) {
             return;
         }
 
