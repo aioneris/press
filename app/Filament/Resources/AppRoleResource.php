@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Resources\AppRoleResource\Pages;
 use App\Models\AppRole;
 use App\Support\Features;
@@ -28,11 +29,9 @@ class AppRoleResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-identification';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'App';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::APPS;
 
     protected static ?int $navigationSort = 1000;
-
-    protected static ?string $modelLabel = 'app role';
 
     public static function canAccess(): bool
     {

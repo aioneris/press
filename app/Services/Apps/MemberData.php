@@ -103,7 +103,7 @@ class MemberData
         });
 
         foreach ($media as $item) {
-            Storage::disk($item->disk)->delete($item->path);
+            Storage::disk($item->disk)->delete($item->filePaths());
         }
 
         if ($live) {

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Content\BlockForm;
 use App\Filament\Resources\ReusableSectionResource\Pages;
 use App\Models\ReusableSection;
@@ -24,9 +25,9 @@ class ReusableSectionResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-square-2-stack';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Components';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::PUBLISH;
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $navigationLabel = 'Reusable sections';
 

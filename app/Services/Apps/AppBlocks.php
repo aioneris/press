@@ -399,7 +399,8 @@ class AppBlocks
         $perPage = max(1, min(EntryQuery::MAX_PER_PAGE, $perPage));
         $query = Entry::query()->where('collection_id', $collection->getKey())
             ->when($member === null, fn (Builder $q) => $q->whereRaw('1 = 0'), fn (Builder $q) => $q->where('author_id', $member?->getKey()))
-            ->when($search !== null, fn (Builder $q) => $q->whereRaw("draft_title LIKE ? ESCAPE '!'", ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $search).'%']));
+            // ILIKE on PostgreSQL, whose LIKE minds capitals; MySQL's and SQLite's do not.
+            ->when($search !== null, fn (Builder $q) => $q->whereRaw('draft_title '.($q->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE')." ? ESCAPE '!'", ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $search).'%']));
         $total = (clone $query)->count();
         $page = max(1, min($page, (int) ceil($total / $perPage)));
 

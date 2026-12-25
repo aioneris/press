@@ -244,10 +244,11 @@ test('comment settings switch comments, approval and visitors', function () {
         ->and($comments->guestsAllowed())->toBeTrue();
 });
 
-test('the Comments menu sits under Posts with a count of comments waiting, for moderators only', function () {
+test('the Comments menu sits under Grow with a count of comments waiting, for moderators only', function () {
     comment($this->post, ['status' => CommentStatus::Pending]);
 
-    expect(CommentResource::getNavigationParentItem())->toBe('Posts')
+    expect(CommentResource::getNavigationGroup())->toBe('Grow')
+        ->and(CommentResource::getNavigationParentItem())->toBeNull()
         ->and(CommentResource::getNavigationBadge())->toBe('1')
         ->and(CommentResource::canCreate())->toBeFalse();
 

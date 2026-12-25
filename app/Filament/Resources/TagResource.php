@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Resources\TagResource\Pages;
 use App\Models\Tag;
 use Filament\Actions\DeleteAction;
@@ -22,9 +23,9 @@ class TagResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-hashtag';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::WRITE;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 3;
 
     public static function form(Schema $schema): Schema
     {

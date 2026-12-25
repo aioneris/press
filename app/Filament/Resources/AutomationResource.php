@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Resources\AutomationResource\AutomationForm;
 use App\Filament\Resources\AutomationResource\Pages;
 use App\Models\Automation;
@@ -28,7 +29,7 @@ class AutomationResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-bolt';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'App';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::APPS;
 
     protected static ?int $navigationSort = 900;
 

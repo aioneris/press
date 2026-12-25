@@ -22,7 +22,7 @@ class FormBlock extends BlockType
 
     public function description(): string
     {
-        return 'A contact, enquiry or newsletter form. Build forms under Website › Forms.';
+        return 'A contact, enquiry or newsletter form. Build forms under Grow › Forms.';
     }
 
     public function icon(): string

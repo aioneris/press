@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Content\ContentForm;
 use App\Filament\Content\ContentTable;
 use App\Filament\Resources\PageResource\Pages;
@@ -18,7 +19,7 @@ class PageResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::PUBLISH;
 
     protected static ?int $navigationSort = 1;
 

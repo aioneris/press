@@ -73,7 +73,7 @@ class MemberEntries extends ContentDraftService
             return DB::transaction(fn () => $this->store($member, $collection, $entry, $current, $previous, $builtIn, $values, $lockVersion));
         } catch (Throwable $e) {
             foreach ($stored as $media) {
-                Storage::disk($media->disk)->delete($media->path);
+                Storage::disk($media->disk)->delete($media->filePaths());
                 Media::query()->whereKey($media->getKey())->delete();
             }
 

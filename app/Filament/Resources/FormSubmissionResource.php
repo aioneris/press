@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminGroups;
 use App\Filament\Resources\FormSubmissionResource\Pages;
 use App\Models\Form;
 use App\Models\FormSubmission;
@@ -31,7 +32,7 @@ class FormSubmissionResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-inbox-arrow-down';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $navigationLabel = 'Submissions';
 
@@ -39,7 +40,7 @@ class FormSubmissionResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('message.system_group');
+        return AdminGroups::GROW;
     }
 
     public static function getNavigationBadge(): ?string

@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
 /**
- * The comment list used by Website › Posts › Comments and at the bottom of
+ * The comment list used by Write › Posts › Comments and at the bottom of
  * each post's edit page.
  */
 final class CommentTable

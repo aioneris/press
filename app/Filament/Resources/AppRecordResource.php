@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\EntryFieldType;
+use App\Filament\AdminGroups;
 use App\Filament\Content\EntryForm;
 use App\Filament\Resources\AppRecordResource\Pages;
 use App\Models\AppFile;
@@ -54,7 +55,7 @@ class AppRecordResource extends Resource
 
     protected static ?string $slug = 'records';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'App';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::APPS;
 
     protected static ?string $modelLabel = 'record';
 
@@ -141,8 +142,10 @@ class AppRecordResource extends Resource
     public static function findMembers(string $search): array
     {
         $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+        // ILIKE on PostgreSQL, whose LIKE minds capitals; MySQL's and SQLite's do not.
+        $operator = (new User)->getConnection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
 
-        return User::query()->where(fn ($query) => $query->whereRaw("email LIKE ? ESCAPE '!'", [$like])->orWhereRaw("name LIKE ? ESCAPE '!'", [$like]))
+        return User::query()->where(fn ($query) => $query->whereRaw("email {$operator} ? ESCAPE '!'", [$like])->orWhereRaw("name {$operator} ? ESCAPE '!'", [$like]))
             ->orderBy('email')->limit(20)->pluck('email', 'id')->all();
     }
 
