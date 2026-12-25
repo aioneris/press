@@ -2,11 +2,12 @@
 
 namespace App\Filament\Clusters;
 
+use App\Filament\AdminGroups;
 use Filament\Clusters\Cluster;
 use Filament\Pages\Enums\SubNavigationPosition;
 
 /**
- * Administrative › Subscriptions: the plans sold, the pricing page that shows them
+ * Earn › Subscriptions: the plans sold, the pricing page that shows them
  * and customers' subscriptions, behind one menu item with a narrow side menu.
  */
 class Subscriptions extends Cluster
@@ -25,7 +26,7 @@ class Subscriptions extends Cluster
 
     public static function getNavigationGroup(): ?string
     {
-        return 'Administrative';
+        return AdminGroups::EARN;
     }
 
     public static function shouldRegisterNavigation(): bool

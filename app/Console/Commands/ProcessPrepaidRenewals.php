@@ -6,11 +6,13 @@ use App\Models\CustomerSubscription;
 use App\Notifications\BillingNotice;
 use App\Services\Billing\ManualPaymentMethods;
 use App\Services\Billing\ManualPayments;
+use App\Services\Billing\RenewalReminders;
 use Illuminate\Console\Command;
 
 /**
- * Daily upkeep for subscriptions paid one period at a time:
- * remind members 7 days and 1 day before the period ends, end the ones
+ * Daily upkeep for subscriptions. Those that renew by themselves: remind
+ * members before they are charged (RenewalReminders). Those paid one period
+ * at a time: remind members 7 days and 1 day before the period ends, end the ones
  * left unpaid after the grace days, and expire unpaid payment requests.
  */
 class ProcessPrepaidRenewals extends Command
@@ -26,7 +28,7 @@ class ProcessPrepaidRenewals extends Command
     {
         $expired = $payments->expireStale();
         $graceDays = $methods->graceDays();
-        $reminded = 0;
+        $reminded = app(RenewalReminders::class)->send();
         $ended = 0;
 
         CustomerSubscription::query()

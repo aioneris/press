@@ -108,8 +108,10 @@ class CustomerSubscriptionResource extends Resource
                         DateTimePicker::make('current_period_end')
                             ->required(),
                         DateTimePicker::make('trial_ends_at'),
-                        DateTimePicker::make('canceled_at'),
-                        DateTimePicker::make('ended_at'),
+                        DateTimePicker::make('canceled_at')
+                            ->helperText('Set it to cancel at the end of the period, clear it to carry on. Stripe or Paystack follow.'),
+                        DateTimePicker::make('ended_at')
+                            ->helperText('A date in the past, or the status Canceled, ends the plan now, at Stripe or Paystack too.'),
                     ])
                     ->columns(2),
                 Section::make('Provider References')

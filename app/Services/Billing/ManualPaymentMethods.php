@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Bank transfer and crypto payment details, and how renewals work.
- * Stored encrypted as one setting and edited on Administrative › Payments › Payment methods.
+ * Stored encrypted as one setting and edited on Earn › Payments › Payment methods.
  */
 class ManualPaymentMethods
 {

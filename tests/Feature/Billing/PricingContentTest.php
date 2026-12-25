@@ -61,7 +61,7 @@ test('only people who manage plans can edit the pricing page', function (string 
     $this->actingAs(cmsUser($role))->get(PricingPage::getUrl(panel: 'admin'))->assertForbidden();
 })->with(['administrator', 'editor']);
 
-test('Administrative › Subscriptions holds plans, the pricing page and customer subscriptions in a side menu', function () {
+test('Earn › Subscriptions holds plans, the pricing page and customer subscriptions in a side menu', function () {
     $this->actingAs(cmsUser(User::superAdminRoleName()));
 
     $this->get(Subscriptions::getUrl(panel: 'admin'))->assertRedirect();
