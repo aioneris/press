@@ -22,7 +22,10 @@ class PruneDemoMedia extends Command
     public function handle(): int
     {
         $disk = Storage::disk('public');
-        $used = Media::query()->where('disk', 'public')->where('path', 'like', self::DIRECTORY.'/%')->pluck('path')->flip();
+        // A picture in use keeps its smaller copies too.
+        $used = Media::query()->where('disk', 'public')->where('path', 'like', self::DIRECTORY.'/%')->get()
+            ->flatMap(fn (Media $media): array => $media->filePaths())
+            ->flip();
         $unused = array_values(array_filter($disk->allFiles(self::DIRECTORY), fn (string $path) => ! $used->has($path)));
 
         if ($unused === []) {

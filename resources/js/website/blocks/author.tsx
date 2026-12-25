@@ -10,7 +10,7 @@ export default function AuthorBlock({ block, nested }: BlockProps<'author'>) {
         <BlockShell settings={block.settings} nested={nested} defaultWidth="narrow">
             <div className="site-card flex flex-col gap-6 text-left sm:flex-row sm:items-start">
                 {image ? (
-                    <SiteImage image={{ ...image, alt: '' }} className="size-24 shrink-0 rounded-full object-cover" />
+                    <SiteImage image={{ ...image, alt: '' }} sizes="96px" className="size-24 shrink-0 rounded-full object-cover" />
                 ) : (
                     <span
                         className="bg-site-primary/10 text-site-primary font-site-heading flex size-24 shrink-0 items-center justify-center rounded-full text-3xl font-semibold"

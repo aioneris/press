@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 
 /**
  * An uploaded file. Files are created only through MediaUploader, which
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\URL;
  * @property int $size
  * @property int|null $width
  * @property int|null $height
+ * @property list<int>|null $widths Widths of the smaller copies of a picture (ImageSizes).
  * @property string|null $alt_text
  * @property string|null $caption
  * @property MediaVisibility $visibility
@@ -44,6 +46,7 @@ class Media extends Model
         'size' => 'integer',
         'width' => 'integer',
         'height' => 'integer',
+        'widths' => 'array',
     ];
 
     public function uploader(): BelongsTo
@@ -66,7 +69,7 @@ class Media extends Model
 
     public function isInUse(): bool
     {
-        return $this->references()->exists();
+        return $this->references()->exists() || ErrorPage::query()->where('image_id', $this->getKey())->exists();
     }
 
     /**
@@ -75,18 +78,7 @@ class Media extends Model
     public function url(): string
     {
         if ($this->visibility === MediaVisibility::Public) {
-            // A bucket whose settings were removed has no disk any more.
-            if (! is_array(config('filesystems.disks.'.$this->disk))) {
-                return '';
-            }
-
-            $url = Storage::disk($this->disk)->url($this->path);
-            $base = rtrim((string) config('app.url'), '/');
-
-            // Files on this server get a site-relative address ("/storage/..."), so pictures load
-            // whichever address the site is opened at (localhost, 127.0.0.1:8000, a LAN IP).
-            // Cloud buckets keep their full address.
-            return $base !== '' && str_starts_with($url, $base.'/') ? substr($url, strlen($base)) : $url;
+            return $this->publicUrl($this->path);
         }
 
         return URL::temporarySignedRoute(
@@ -94,5 +86,61 @@ class Media extends Model
             now()->addMinutes((int) config('cms.media.private_url_ttl_minutes', 30)),
             ['media' => $this->id],
         );
+    }
+
+    /**
+     * Where the smaller copy of a picture this wide is kept, next to it.
+     */
+    public function widthPath(int $width): string
+    {
+        return Str::beforeLast($this->path, '.')."-{$width}w.".$this->extension;
+    }
+
+    /**
+     * The file and any smaller copies of it: everything to delete with it.
+     *
+     * @return list<string>
+     */
+    public function filePaths(): array
+    {
+        return [$this->path, ...array_map(fn (int $width): string => $this->widthPath($width), $this->widths ?? [])];
+    }
+
+    /**
+     * The picture in each size it has, for an <img srcset>: null when it has
+     * no smaller copies, or is private (those are only handed out one
+     * signed address at a time).
+     */
+    public function srcset(): ?string
+    {
+        if ($this->visibility !== MediaVisibility::Public || ($this->widths ?? []) === [] || $this->width === null) {
+            return null;
+        }
+
+        $original = $this->publicUrl($this->path);
+
+        if ($original === '') {
+            return null;
+        }
+
+        $sizes = array_map(fn (int $width): string => $this->publicUrl($this->widthPath($width))." {$width}w", $this->widths);
+
+        return implode(', ', [...$sizes, "{$original} {$this->width}w"]);
+    }
+
+    private function publicUrl(string $path): string
+    {
+        // A bucket whose settings were removed has no disk any more.
+        if (! is_array(config('filesystems.disks.'.$this->disk))) {
+            return '';
+        }
+
+        $url = Storage::disk($this->disk)->url($path);
+        $base = rtrim((string) config('app.url'), '/');
+
+        // Files on this server get a site-relative address ("/storage/..."), so pictures load
+        // whichever address the site is opened at (localhost, 127.0.0.1:8000, a LAN IP).
+        // Cloud buckets keep their full address.
+        return $base !== '' && str_starts_with($url, $base.'/') ? substr($url, strlen($base)) : $url;
     }
 }

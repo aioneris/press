@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
 import { BlockShell } from '../block-shell';
-import { SiteImage } from '../image';
+import { GRID_SIZES, SiteImage } from '../image';
 import { FOCUS_RING, SmartLink } from '../links';
 import { BlockIntro, GRID_COLUMNS, itemHeadingTag } from './intro';
 import type { BlockProps } from './types';
@@ -45,6 +45,7 @@ export default function PortfolioBlock({ block, nested }: BlockProps<'portfolio'
                         <div className="rounded-site overflow-hidden">
                             <SiteImage
                                 image={{ ...project.image, alt: '' }}
+                                sizes={GRID_SIZES}
                                 className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                             />
                         </div>

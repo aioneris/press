@@ -6,10 +6,11 @@ use Illuminate\Support\Facades\Storage;
 beforeEach(function () {
     Storage::fake('public');
     Storage::disk('public')->put('demo/press-site/used.png', 'png');
+    Storage::disk('public')->put('demo/press-site/used-480w.png', 'png');
     Storage::disk('public')->put('demo/press-site/left-behind.png', 'png');
     Storage::disk('public')->put('demo/starter/left-behind.jpg', 'jpg');
     Storage::disk('public')->put('uploads/own.jpg', 'jpg');
-    Media::factory()->create(['disk' => 'public', 'path' => 'demo/press-site/used.png']);
+    Media::factory()->create(['disk' => 'public', 'path' => 'demo/press-site/used.png', 'extension' => 'png', 'widths' => [480]]);
 });
 
 test('sample pictures no media item uses are deleted', function () {
@@ -17,6 +18,8 @@ test('sample pictures no media item uses are deleted', function () {
 
     $disk = Storage::disk('public');
     expect($disk->exists('demo/press-site/used.png'))->toBeTrue()
+        // With its smaller copy.
+        ->and($disk->exists('demo/press-site/used-480w.png'))->toBeTrue()
         ->and($disk->exists('demo/press-site/left-behind.png'))->toBeFalse()
         ->and($disk->exists('demo/starter'))->toBeFalse()
         // Only demo/ is looked at: the site's own uploads stay.

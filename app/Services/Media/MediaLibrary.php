@@ -55,7 +55,7 @@ class MediaLibrary
                 'filename' => $media->filename,
             ]);
 
-            DB::afterCommit(fn () => Storage::disk($media->disk)->delete($media->path));
+            DB::afterCommit(fn () => Storage::disk($media->disk)->delete($media->filePaths()));
         });
     }
 }
