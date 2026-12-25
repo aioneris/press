@@ -25,6 +25,8 @@ class AppRoleResource extends Resource
 {
     protected static ?string $model = AppRole::class;
 
+    protected static ?string $modelLabel = 'app role';
+
     protected static ?string $slug = 'app-roles';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-identification';
