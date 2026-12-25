@@ -10,7 +10,7 @@ use Throwable;
 
 /**
  * The AI this site is connected to, as an administrator set it under
- * Website › Build with AI. Saved as settings (every setting value is
+ * Publish › Build with AI. Saved as settings (every setting value is
  * encrypted in the database) and laid over config/press-ai.php, so what is
  * saved in the admin wins over .env.
  *

@@ -11,6 +11,7 @@ use Aioneris\PressAi\LanguageModels\LanguageModelManager;
 use Aioneris\PressAi\Models\Generation;
 use Aioneris\PressAi\Pictures\Pictures;
 use Aioneris\PressAi\PressAiServiceProvider;
+use App\Filament\AdminGroups;
 use App\Filament\Resources\PageResource;
 use App\Support\Features;
 use Filament\Actions\Action;
@@ -32,7 +33,7 @@ use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Website › Build with AI: connect your own AI (a provider account or a
+ * Publish › Build with AI: connect your own AI (a provider account or a
  * model you run yourself), describe the website, and have it built as
  * pages and a design you then edit like any other.
  *
@@ -49,7 +50,7 @@ class BuildWithAi extends Page implements HasForms
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Website';
+    protected static string|\UnitEnum|null $navigationGroup = AdminGroups::PUBLISH;
 
     protected static ?int $navigationSort = 0;
 

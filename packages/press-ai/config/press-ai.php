@@ -9,7 +9,7 @@ return [
     |
     | Press never brings its own AI. A site is built by the provider you
     | connect, with your key, straight from this server: no prompts, keys or
-    | content pass through Press by C. Connect one in the admin (Website ›
+    | content pass through Press by C. Connect one in the admin (Publish ›
     | Build with AI; the key is stored encrypted in this site's database) or
     | set it here through .env. What you save in the admin takes precedence.
     |

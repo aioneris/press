@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Starts building this website from a description: the one way in, used by
- * Website › Build with AI in the admin and by the press-ai:build command.
+ * Publish › Build with AI in the admin and by the press-ai:build command.
  */
 final class StartBuild
 {
